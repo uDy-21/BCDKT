@@ -198,7 +198,8 @@
       .aw { color: var(--neg); font-size: 12px; font-style: italic; padding: 0 0 6px 34px; }
       .ar { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ar .an { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-      .ar input { flex: 1; min-width: 0; }
+      .ar .ef { flex: 1; min-width: 0; display: grid; gap: 6px; }
+      .ar input { width: 100%; min-width: 0; box-sizing: border-box; }
       .ar.on { opacity: 0.5; }
       .dg { cursor: grab; touch-action: none; user-select: none; padding: 4px 8px; }
       .tag {
@@ -338,6 +339,10 @@
       .hero .mu {
         font-weight: 400;
       }
+      .dw { position: relative; display: block; flex: 1; min-width: 0; }
+      .dw input { width: 100%; box-sizing: border-box; color: transparent !important; }
+      .dw input::-webkit-datetime-edit, .dw input::-webkit-date-and-time-value { opacity: 0; }
+      .dl { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--tx); }
     </style>
   </head>
   <body>
@@ -673,12 +678,47 @@
             u[i] = true;
           }
         }
-        if (!kind && scan(nt, u, { nhan: 1 }).length) kind = "nhan";
         const ghiNo = kind === "chovay" && /(^| )ghi no( |$)/.test(nt.join(" "));
         const ap = scanP(nt, u, amap()),
           accs = ap.map((o) => o.a),
           fund = accs.find(isE),
           src = accs.filter((a) => !isE(a));
+        /* động từ tăng / giảm: so đúng dấu (trả ≠ trà, đóng ≠ đồng);
+           gõ không dấu chỉ nhận khi đứng đầu lệnh */
+        let down = false;
+        if (!kind) {
+          const low = tk.map((w) => w.toLowerCase().normalize());
+          const find = (words) => {
+            let first = Infinity;
+            for (const w of words) {
+              const q = w.split(" ");
+              for (let i = 0; i + q.length <= low.length; i++) {
+                const hit = q.every(
+                  (x, j) => !u[i + j] && (low[i + j] === x || (i === 0 && low[i + j] === norm(x))),
+                );
+                if (hit && !/^tra (sua|da|chanh)/.test(nt.join(" ").slice(0, 12))) {
+                  q.forEach((_, j) => (u[i + j] = true));
+                  first = Math.min(first, i);
+                }
+              }
+            }
+            return first;
+          };
+          const iDown = find(["phát sinh giảm", "thanh toán", "chi", "tiêu", "trả", "đóng", "trừ", "mất", "giảm"]),
+            iUp = find(["phát sinh tăng", "thu", "được", "cộng", "thưởng", "nhận", "nhan", "tăng", "thêm"]);
+          const iRule = Math.min(
+            Infinity,
+            ...st.rules.flatMap((r) =>
+              r.k.map((k) => {
+                const at = ` ${nt.join(" ")} `.indexOf(` ${k} `);
+                return at < 0 ? Infinity : ` ${nt.join(" ")} `.slice(0, at).split(" ").length - 1;
+              }),
+            ),
+          );
+          // từ đứng trước quyết định: “ăn thêm 20” vẫn là chi
+          if (iUp < Math.min(iDown, iRule)) kind = "nhan";
+          else down = iDown < Infinity;
+        }
         if (!kind)
           for (const r of st.rules) {
             if (scan(nt, u, Object.fromEntries(r.k.map((k) => [k, 1]))).length) {
@@ -687,6 +727,10 @@
               break;
             }
           }
+        if (!kind && down) {
+          kind = "exp";
+          exp = { m: "Chi tiêu", f: null };
+        }
         /* chia nhiều quỹ / nhiều nguồn: các cặp (số tiền + tài khoản) */
         const nf = nums.filter((n) => ap.some((o) => o.p === n.j + 1)).length,
           af = nums.filter((n) => ap.some((o) => o.e === n.i)).length,
@@ -779,6 +823,7 @@
           const a = src[0] || D("Tiền mặt"),
             fn = fund || exp.f;
           m = exp.m;
+          if (!fn) return { err: "Trừ vào quỹ nào? Ví dụ: “chi 50 quỹ khẩn cấp”." };
           if (!LIVE().includes(fn))
             return { err: `Quỹ “${fn}” không còn trong danh sách. Sửa ở tab Cài đặt.` };
           l = [
@@ -1537,7 +1582,7 @@
           .map((a) => `<option${a === v ? " selected" : ""}>${a}</option>`)
           .join("");
       }
-      function mrow(a, sign) {
+      function mrow(a) {
         const r = document.createElement("div");
         r.className = "row";
         r.style.marginTop = "8px";
@@ -1548,11 +1593,6 @@
             manLive();
           }
         };
-        if (sign === 1 || sign === -1) {
-          const i = r.querySelector("input");
-          i.dataset.s = sign;
-          i.placeholder = (sign > 0 ? "+" : "−") + " Số tiền";
-        }
         $("ml").appendChild(r);
         manLive();
       }
@@ -1566,8 +1606,6 @@
         for (const r of $("ml").children) {
           const i = r.querySelector("input");
           let v = pnum(i.value);
-          // preset đã định dấu; tự gõ + hoặc − thì theo dấu đã gõ
-          if (v !== null && i.dataset.s && !/^\s*[+\-−]/.test(i.value)) v *= +i.dataset.s;
           if (v !== null) l.push([r.querySelector("select").value, v]);
         }
         return l;
@@ -1617,7 +1655,7 @@
         $("mm").value = p.m;
         $("me").textContent = "";
         $("ml").innerHTML = "";
-        p.l.forEach((r) => mrow(r.a, r.s));
+        p.l.forEach((r) => mrow(r.a));
         $("ml").querySelector("input").focus();
       };
       const esc = (s) =>
@@ -1669,8 +1707,8 @@
         name: "",
         m: "",
         l: [
-          { a: LIVE()[0], s: -1 },
-          { a: LIVE()[0], s: -1 },
+          { a: LIVE()[0] },
+          { a: LIVE()[0] },
         ],
       });
       let pd = null;
@@ -1679,7 +1717,7 @@
         const list = (st.pre || [])
           .map(
             (p, i) =>
-              `<div class="e"><div class="b"><b>${esc(p.name)}</b><div class="mu">${p.l.map((r) => `${r.s > 0 ? "+" : "−"} ${esc(r.a)}`).join(" · ")}</div></div>
+              `<div class="e"><div class="b"><b>${esc(p.name)}</b><div class="mu">${p.l.map((r) => `${esc(r.a)}`).join(" · ")}</div></div>
               <button class="x" data-pe="${i}">Sửa</button><button class="x" data-px="${i}">${arm === "p" + i ? "Xóa thật?" : "Xóa"}</button></div>`,
           )
           .join("");
@@ -1687,7 +1725,6 @@
           .map(
             (r, i) =>
               `<div class="row" style="margin-top:8px"><select data-la="${i}">${opts(r.a, true)}</select>
-              <select data-ls="${i}" style="flex:0 0 105px"><option value="1"${r.s > 0 ? " selected" : ""}>+ Tăng</option><option value="-1"${r.s < 0 ? " selected" : ""}>− Giảm</option></select>
               <button class="x" type="button" data-ld="${i}" style="flex:0 0 28px">✕</button></div>`,
           )
           .join("");
@@ -1705,7 +1742,6 @@
         if (t.id === "pn") pd.name = t.value;
         if (t.id === "pm") pd.m = t.value;
         if (t.dataset.la !== undefined) pd.l[t.dataset.la].a = t.value;
-        if (t.dataset.ls !== undefined) pd.l[t.dataset.ls].s = +t.value;
       }
       $("set").addEventListener("input", preInput);
       $("set").addEventListener("change", preInput);
@@ -1723,13 +1759,13 @@
           } else arm = "p" + d.px;
         } else if (d.ld !== undefined) {
           if (pd.l.length > 2) pd.l.splice(+d.ld, 1);
-        } else if (t.id === "pa") pd.l.push({ a: LIVE()[0], s: 1 });
+        } else if (t.id === "pa") pd.l.push({ a: LIVE()[0] });
         else if (t.id === "pq") pd = null;
         else if (t.id === "pb") {
           const name = pd.name.trim();
           if (!name || pd.l.length < 2) smsg = "Cần tên preset và ít nhất 2 dòng.";
           else {
-            const p = { name, m: pd.m.trim() || name, l: pd.l.map((r) => ({ ...r })) };
+            const p = { name, m: pd.m.trim() || name, l: pd.l.map((r) => ({ a: r.a })) };
             if (pd.i >= 0 && st.pre[pd.i]) st.pre[pd.i] = p;
             else st.pre.push(p);
             pd = null;
@@ -1743,19 +1779,25 @@
       }
       let warn = null,
         ed = null,
-        edv = "";
+        edv = "",
+        eda = "";
       function saveName() {
         const a = ed,
-          n = cap(edv.trim());
-        if (!n || n === a) ed = null;
-        else if (/[<>"]/.test(n)) smsg = 'Tên không được chứa < > "';
+          n = cap(edv.trim()) || a,
+          al = [...new Set(eda.split(",").map((k) => norm(k.trim())).filter(Boolean))],
+          map = amap(),
+          dup = al.find((k) => map[k] && map[k] !== a && st.al[k] !== a);
+        if (/[<>"]/.test(n)) smsg = 'Tên không được chứa < > "';
         else if (ALL().some((x) => x !== a && norm(x) === norm(n))) smsg = `“${esc(n)}” đã có trong sổ.`;
+        else if (dup) smsg = `Tên tắt “${esc(dup)}” đang dùng cho ${esc(map[dup])}.`;
         else {
-          renameAcct(a, n);
+          if (n !== a) renameAcct(a, n);
+          for (const k of Object.keys(st.al)) if (st.al[k] === n) delete st.al[k];
+          al.forEach((k) => (st.al[k] = n));
           ed = null;
           pd = null;
           resetMan();
-          smsg = `Đã đổi tên “${a}” thành “${n}”.`;
+          smsg = `Đã lưu “${esc(n)}”.`;
           save();
           render();
         }
@@ -1763,9 +1805,10 @@
       }
       $("set").addEventListener("input", (e) => {
         if (e.target.id === "en") edv = e.target.value;
+        if (e.target.id === "ea") eda = e.target.value;
       });
       $("set").addEventListener("keydown", (e) => {
-        if (e.target.id === "en" && e.key === "Enter") saveName();
+        if ((e.target.id === "en" || e.target.id === "ea") && e.key === "Enter") saveName();
       });
       // kéo thả đổi thứ tự trong cùng nhóm (chuột và cảm ứng)
       $("set").addEventListener("pointerdown", (e) => {
@@ -1821,8 +1864,8 @@
                 .map((a) => {
                   const k = encodeURIComponent(a);
                   return ed === a
-                    ? `<div class="ar" data-n="${k}"><input id="en" value="${esc(edv)}"><button class="x" data-es="1">Lưu</button><button class="x" data-eq="1">Hủy</button></div>`
-                    : `<div class="ar" data-n="${k}"><span class="dg" title="Kéo để sắp xếp">⠿</span><span class="an">${esc(a)}</span>${a === OFF ? "" : `<button class="x" data-en="${k}">Đổi tên</button>`}<button class="x" data-a="${k}" data-g="${g}">${arm === "a" + a ? "Xóa?" : "✕"}</button></div>${warn === a && leftIn(a) ? `<div class="aw">${esc(leftMsg(a))}</div>` : ""}`;
+                    ? `<div class="ar" data-n="${k}"><span class="ef"><input id="en" value="${esc(edv)}" placeholder="Tên tài khoản"><input id="ea" value="${esc(eda)}" placeholder="Tên gọi tắt, cách nhau dấu phẩy"></span><button class="x" data-es="1">Lưu</button><button class="x" data-eq="1">Hủy</button></div>`
+                    : `<div class="ar" data-n="${k}"><span class="dg" title="Kéo để sắp xếp">⠿</span><span class="an">${esc(a)}</span>${a === OFF ? "" : `<button class="x" data-en="${k}">Sửa</button>`}<button class="x" data-a="${k}" data-g="${g}">${arm === "a" + a ? "Xóa?" : "✕"}</button></div>${warn === a && leftIn(a) ? `<div class="aw">${esc(leftMsg(a))}</div>` : ""}`;
                 })
                 .join("") +
               `</div>`,
@@ -1877,6 +1920,9 @@
         }
         if (t.dataset.en) {
           ed = edv = decodeURIComponent(t.dataset.en);
+          eda = Object.keys(st.al)
+            .filter((k) => st.al[k] === ed)
+            .join(", ");
           renderSet();
           $("en").focus();
           return;
@@ -2414,6 +2460,39 @@
       resetMan();
       render();
       initSync();
+    
+      /* ô ngày luôn hiện ngày/tháng/năm, vẫn dùng lịch của trình duyệt */
+      function dmyBox(inp) {
+        if (inp.parentNode.classList.contains("dw")) return;
+        const box = document.createElement("span"),
+          lab = document.createElement("span"),
+          proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        box.className = "dw";
+        lab.className = "dl";
+        inp.before(box);
+        box.append(inp, lab);
+        const show = () => (lab.textContent = proto.get.call(inp).split("-").reverse().join("/"));
+        // đổi ngày bằng code (‹ › Nay) cũng phải cập nhật chữ
+        Object.defineProperty(inp, "value", {
+          configurable: true,
+          get: () => proto.get.call(inp),
+          set: (v) => {
+            proto.set.call(inp, v);
+            show();
+          },
+        });
+        inp.addEventListener("input", show);
+        inp.addEventListener("change", show);
+        inp.addEventListener("click", () => {
+          try {
+            inp.showPicker();
+          } catch (x) {}
+        });
+        show();
+      }
+      const dmyAll = () => document.querySelectorAll('input[type="date"]').forEach(dmyBox);
+      dmyAll();
+      new MutationObserver(dmyAll).observe($("set"), { childList: true, subtree: true });
     </script>
   </body>
 </html>
