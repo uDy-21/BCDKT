@@ -1847,6 +1847,13 @@
         addEventListener("pointerup", up);
         addEventListener("pointercancel", up);
       });
+      let rd = null; // mục đang sửa
+      const ruleInput = (e) => {
+        const key = { ek: "k", em: "m", ef: "f" }[e.target.id];
+        if (rd && key) rd[key] = e.target.value;
+      };
+      $("set").addEventListener("input", ruleInput);
+      $("set").addEventListener("change", ruleInput);
       function renderSet() {
         const G = [
           ["A", "Tài sản"],
@@ -1885,10 +1892,13 @@
  <div class="card"><div class="sec"><span>Mục và từ khóa</span></div>
    <div class="mu" style="margin-bottom:6px">Khi lệnh có từ khóa, app ghi vào mục và trừ quỹ tương ứng.</div>` +
           st.rules
-            .map(
-              (r, i) =>
-                `<div class="e"><div class="b"><b>${r.k.join(", ")}</b><div class="mu">→ Mục ${r.m} · trừ ${r.f}</div></div>
-                  <button class="x" data-r="${i}">${arm === "r" + i ? "Xóa thật?" : "Xóa"}</button></div>`,
+            .map((r, i) =>
+              rd && rd.i === i
+                ? `<div style="padding:8px 0"><input id="ek" value="${esc(rd.k)}" placeholder="Từ khóa, cách nhau dấu phẩy">
+                   <div class="row" style="margin-top:8px"><input id="em" value="${esc(rd.m)}" placeholder="Tên mục"><select id="ef">${st.acc.E.filter((a) => !gone(a) || a === rd.f).map((a) => `<option${a === rd.f ? " selected" : ""}>${a}</option>`).join("")}</select></div>
+                   <div class="row" style="margin-top:8px"><button class="btn p" data-rsave="1">Lưu</button><button class="btn" data-rquit="1">Hủy</button></div></div>`
+                : `<div class="e"><div class="b"><b>${r.k.join(", ")}</b><div class="mu">→ Mục ${r.m} · trừ ${r.f}</div></div>
+                  <button class="x" data-redit="${i}">Sửa</button><button class="x" data-r="${i}">${arm === "r" + i ? "Xóa thật?" : "Xóa"}</button></div>`,
             )
             .join("") +
           `<div class="gt" style="margin-top:12px">Thêm mục</div><input id="rk" placeholder="Từ khóa, cách nhau dấu phẩy (vd: ca phe, tra sua)"><div class="row" style="margin-top:8px"><input id="rm" placeholder="Tên mục (vd: Cafe)"><select id="rf">${st.acc.E.filter((a) => !gone(a)).map((a) => `<option>${a}</option>`).join("")}</select></div>
@@ -1898,7 +1908,7 @@
  <div class="row"><label class="mu">Từ ngày<input type="date" id="x1" value="${xf || today().slice(0, 8) + "01"}"></label><label class="mu">Đến ngày<input type="date" id="x2" value="${xt || today()}"></label></div>
  <button class="btn p" id="xb" style="width:100%;margin-top:8px">Xuất file</button></div>
  <div class="card"><div class="sec"><span>Dữ liệu</span></div>
- <button type="button" class="btn hold" id="rs" style="width:100%"><span>Nhấn giữ để xóa toàn bộ dữ liệu sổ</span></button></div>` +
+ <button type="button" class="btn hold" id="rs" style="width:100%"><span>Giữ 3 giây để xóa toàn bộ dữ liệu sổ</span></button></div>` +
           (smsg ? `<div class="ok">${smsg}</div>` : "");
       }
       $("set").onclick = (e) => {
@@ -1963,7 +1973,31 @@
           render();
           return;
         }
+        if (t.dataset.redit !== undefined) {
+          const r = st.rules[t.dataset.redit];
+          rd = { i: +t.dataset.redit, k: r.k.join(", "), m: r.m, f: r.f };
+          renderSet();
+          return;
+        }
+        if (t.dataset.rquit) {
+          rd = null;
+          renderSet();
+          return;
+        }
+        if (t.dataset.rsave) {
+          const k = rd.k.split(",").map((x) => norm(x.trim())).filter(Boolean);
+          if (!k.length || !rd.m.trim()) smsg = "Cần ít nhất 1 từ khóa và tên mục.";
+          else {
+            Object.assign(st.rules[rd.i], { k, m: rd.m.trim(), f: rd.f });
+            rd = null;
+            smsg = "Đã lưu mục.";
+            save();
+          }
+          renderSet();
+          return;
+        }
         if (t.dataset.r !== undefined) {
+          rd = null;
           const i = +t.dataset.r;
           if (arm === "r" + i) {
             st.rules.splice(i, 1);
