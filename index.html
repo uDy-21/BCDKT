@@ -793,7 +793,7 @@
         const A = nums[0].v;
         u[nums[0].i] = true;
         u[nums[0].j] = true;
-        const note = tk.filter((_, i) => !u[i]).join(" ");
+        const note = "";
         if (!kind)
           return {
             err: "Chưa hiểu đây là khoản gì. Thêm một từ như ăn, xăng, shopee, lương, chuyển… hoặc dùng “Nhập thủ công”. Muốn thêm từ khóa mới: tab Cài đặt.",
@@ -1413,6 +1413,10 @@
       /* day list */
       let arm = "";
       function renderDay() {
+        // dọn chữ thừa app từng tự ghi vào giao dịch cũ
+        st.e.forEach((x) => {
+          if (x.q && /^((sang|qua|ăn|và|từ|vào|cho)\s*)+$/i.test((x.n || "").normalize())) x.n = "";
+        });
         const d = $("dt").value,
           es = st.e.filter((x) => x.d === d).sort((a, b) => a.id - b.id);
         let out = 0,
@@ -1435,7 +1439,7 @@
                 .map((x, i) => {
                   const h = human(x);
                   return `<div class="e"><div class="n">${i + 1}</div>
-                    <div class="b"><div><span class="t">${x.m}</span>${x.n ? ` <span class="mu">${x.n}</span>` : ""}</div>
+                    <div class="b"><div><span class="t">${x.m}</span> <button type="button" class="ni${x.n ? " has" : ""}" data-j="${x.id}" aria-label="Ghi chú giao dịch">ⓘ</button></div>
                     <div class="mu">${h.sub}</div></div>${h.a == null ? "" : `<div class="amt ${ac(h)}">${am(h)}</div>`}<button class="x" data-id="${x.id}">${arm === "e" + x.id ? "Xóa thật?" : "Xóa"}</button></div>`;
                 })
                 .join("")
@@ -1524,12 +1528,15 @@
         tipT = 0;
       function openTip(btn) {
         clearTimeout(tipT);
-        const a = decodeURIComponent(btn.dataset.i);
+        const j = btn.dataset.j,
+          x = j && st.e.find((e) => e.id === +j),
+          a = j ? +j : decodeURIComponent(btn.dataset.i);
+        if (j && !x) return;
         // đang gõ ghi chú khác thì không nhảy sang khi chuột lướt qua
         if (!tip.hidden && document.activeElement === ta && a !== tipA) return;
         tipA = a;
-        tip.querySelector("b").textContent = a;
-        ta.value = (st.an || {})[a] || "";
+        tip.querySelector("b").textContent = x ? x.m : a;
+        ta.value = x ? x.n || "" : (st.an || {})[a] || "";
         tip.hidden = false;
         const r = btn.getBoundingClientRect();
         tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px";
@@ -1542,22 +1549,25 @@
           if (document.activeElement !== ta) tip.hidden = true;
         }, 250);
       }
-      $("bal").addEventListener("mouseover", (e) => {
-        if (e.target.dataset.i) openTip(e.target);
-      });
-      $("bal").addEventListener("mouseout", (e) => {
-        if (e.target.dataset.i) laterClose();
-      });
-      $("bal").addEventListener("click", (e) => {
-        if (e.target.dataset.i) {
-          openTip(e.target);
-          ta.focus();
-        }
-      });
+      const isNi = (t) => t.classList && t.classList.contains("ni");
+      for (const id of ["bal", "dy"]) {
+        $(id).addEventListener("mouseover", (e) => {
+          if (isNi(e.target)) openTip(e.target);
+        });
+        $(id).addEventListener("mouseout", (e) => {
+          if (isNi(e.target)) laterClose();
+        });
+        $(id).addEventListener("click", (e) => {
+          if (isNi(e.target)) {
+            openTip(e.target);
+            ta.focus();
+          }
+        });
+      }
       tip.onmouseenter = () => clearTimeout(tipT);
       tip.onmouseleave = laterClose;
       document.addEventListener("pointerdown", (e) => {
-        if (!tip.contains(e.target) && !e.target.dataset.i) {
+        if (!tip.contains(e.target) && !isNi(e.target)) {
           ta.blur();
           tip.hidden = true;
         }
@@ -1569,6 +1579,17 @@
         }
       });
       ta.oninput = () => {
+        if (typeof tipA === "number") {
+          const x = st.e.find((e) => e.id === tipA);
+          if (!x) return;
+          x.n = ta.value.trim() ? ta.value : "";
+          x.q = ""; // ghi chú tự viết, không bị dọn
+          document
+            .querySelectorAll(`[data-j="${tipA}"]`)
+            .forEach((b) => b.classList.toggle("has", !!x.n));
+          save();
+          return;
+        }
         st.an = st.an || {};
         if (ta.value.trim()) st.an[tipA] = ta.value;
         else delete st.an[tipA];
