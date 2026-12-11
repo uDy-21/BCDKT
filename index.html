@@ -1501,7 +1501,7 @@
           `<details id="bdd"${balOpen ? " open" : ""}><summary class="mu" style="margin-bottom:8px">Chi tiết tài khoản</summary>` +
           sec("Tài sản", st.acc.A, b) +
           sec("Nợ phải trả", st.acc.L, b) +
-          sec("Các quỹ (vốn chủ)", st.acc.E, b) +
+          sec("Vốn chủ sở hữu", st.acc.E, b) +
           "</details>";
         $("bdd").ontoggle = () => {
           balOpen = $("bdd").open;
