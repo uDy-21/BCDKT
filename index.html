@@ -1895,7 +1895,7 @@
  <div class="row"><label class="mu">Từ ngày<input type="date" id="x1" value="${xf || today().slice(0, 8) + "01"}"></label><label class="mu">Đến ngày<input type="date" id="x2" value="${xt || today()}"></label></div>
  <button class="btn p" id="xb" style="width:100%;margin-top:8px">Xuất file</button></div>
  <div class="card"><div class="sec"><span>Dữ liệu</span></div><button class="btn p" id="cp" style="width:100%" ${nw ? "" : "disabled"}>Sao chép ${nw} giao dịch mới để dán vào Sheet</button><div class="mu" style="margin:6px 0 12px">Dán vào cột H–N: Ngày, Mục, TK 1, Số tiền, TK 2, Số tiền, Ghi chú. Giao dịch nhiều dòng sẽ xuống dòng tiếp theo.</div>
- <button class="btn" id="rs" style="width:100%">${arm === "all" ? "Chắc chắn? Bấm lần nữa để XÓA SẠCH sổ này (không hoàn tác)" : "Xóa sạch và bắt đầu sổ trống"}</button></div>` +
+ <button class="btn" id="rs" style="width:100%">${arm === "all" ? "Chắc chắn? Bấm lần nữa để XÓA SẠCH sổ này (không hoàn tác)" : "Xóa toàn bộ dữ liệu sổ"}</button></div>` +
           (smsg ? `<div class="ok">${smsg}</div>` : "");
       }
       $("set").onclick = (e) => {
