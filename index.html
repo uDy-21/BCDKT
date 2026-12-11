@@ -1487,7 +1487,7 @@
       function sec(t, list, b) {
         const tot = list.reduce((s, a) => s + b[a], 0);
         list = list.filter((a) => !gone(a) || Math.round(b[a] * 100));
-        return `<div class="card"><div class="sec"><span>${t}</span><span>${fmt(tot)}</span></div><table>${list.map((a) => `<tr class="${b[a] == 0 ? "z" : ""}"><td>${a} <button type="button" class="ni${(st.an || {})[a] ? " has" : ""}" data-i="${encodeURIComponent(a)}" aria-label="Ghi chú tài khoản">ⓘ</button></td><td class="${b[a] < 0 ? "neg" : ""}">${fmt(b[a])}</td></tr>`).join("")}</table></div>`;
+        return `<div class="card"><div class="sec"><span>${t}</span><span>${fmt(tot)}</span></div><table>${list.map((a) => `<tr class="${b[a] == 0 ? "z" : ""}"><td>${a} <button type="button" class="ni${noteAt(a, $("dt").value || today()) ? " has" : ""}" data-i="${encodeURIComponent(a)}" aria-label="Ghi chú tài khoản">ⓘ</button></td><td class="${b[a] < 0 ? "neg" : ""}">${fmt(b[a])}</td></tr>`).join("")}</table></div>`;
       }
       function renderBal() {
         const d = $("dt").value,
@@ -1517,7 +1517,27 @@
           };
       }
 
-      /* ghi chú tài khoản */
+      /* ghi chú tài khoản: mỗi bản có hiệu lực từ ngày viết trở đi
+         st.an[tên] = { "YYYY-MM-DD": nội dung }; chuỗi cũ coi như từ đầu */
+      const verOf = (a) => {
+        const v = (st.an || {})[a];
+        return typeof v === "string" ? { "0000-00-00": v } : { ...(v || {}) };
+      };
+      function noteAt(a, d) {
+        const v = verOf(a),
+          k = Object.keys(v).filter((k) => k <= d).sort().pop();
+        return k ? v[k] : "";
+      }
+      function setNote(a, d, text) {
+        const v = verOf(a);
+        v[d] = text.trim() ? text : "";
+        const before = Object.keys(v).filter((k) => k < d).sort().pop();
+        if (v[d] === (before ? v[before] : "")) delete v[d];
+        st.an = st.an || {};
+        if (Object.values(v).some(Boolean)) st.an[a] = v;
+        else delete st.an[a];
+      }
+      let tipD = "";
       const tip = document.createElement("div");
       tip.id = "tip";
       tip.hidden = true;
@@ -1535,8 +1555,9 @@
         // đang gõ ghi chú khác thì không nhảy sang khi chuột lướt qua
         if (!tip.hidden && document.activeElement === ta && a !== tipA) return;
         tipA = a;
-        tip.querySelector("b").textContent = x ? x.m : a;
-        ta.value = x ? x.n || "" : (st.an || {})[a] || "";
+        tipD = $("dt").value || today();
+        tip.querySelector("b").textContent = x ? x.m : `${a} · từ ${tipD.split("-").reverse().join("/")}`;
+        ta.value = x ? x.n || "" : noteAt(a, tipD);
         tip.hidden = false;
         const r = btn.getBoundingClientRect();
         tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px";
@@ -1590,12 +1611,10 @@
           save();
           return;
         }
-        st.an = st.an || {};
-        if (ta.value.trim()) st.an[tipA] = ta.value;
-        else delete st.an[tipA];
+        setNote(tipA, tipD, ta.value);
         document
           .querySelectorAll(`[data-i="${encodeURIComponent(tipA)}"]`)
-          .forEach((b) => b.classList.toggle("has", !!st.an[tipA]));
+          .forEach((b) => b.classList.toggle("has", !!noteAt(tipA, tipD)));
         save();
       };
 
@@ -2186,7 +2205,7 @@
             const l = left[i] || {},
               r = right[i] || {};
             merged(row, 1, 2, l.t || "", {});
-            const note = (t) => t && (st.an || {})[t];
+            const note = (t) => t && noteAt(t, d);
             if (note(l.t)) ws.getCell(row, 1).note = note(l.t);
             cell(row, 3, l.t ? l.v : null);
             merged(row, 4, 6, r.t || "", { b: r.head });
