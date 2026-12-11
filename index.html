@@ -1236,8 +1236,7 @@
         "xăng 50 tiền mặt",
         "shopee 100 thẻ td",
         "lương 5tr370 tech",
-        "chuyển acb vndirect 1000",
-        "ăn 100 tm, 60 quỹ sh",
+        "chuyển acb vndirect 1000"
       ];
       $("ex").innerHTML = EX.map((x) => `<button class="chip" type="button">${x}</button>`).join(
         "",
@@ -1892,7 +1891,7 @@
           `<div class="gt" style="margin-top:12px">Thêm mục</div><input id="rk" placeholder="Từ khóa, cách nhau dấu phẩy (vd: ca phe, tra sua)"><div class="row" style="margin-top:8px"><input id="rm" placeholder="Tên mục (vd: Cafe)"><select id="rf">${st.acc.E.filter((a) => !gone(a)).map((a) => `<option>${a}</option>`).join("")}</select></div>
             <button class="btn p" id="rb" style="margin-top:8px;width:100%">Thêm mục</button></div>
  ${preCard()}
- <div class="card"><div class="sec"><span>Xuất file lưu trữ (Excel)</span></div>
+ <div class="card"><div class="sec"><span>Xuất nhật ký (.xlsx)</span></div>
  <div class="row"><label class="mu">Từ ngày<input type="date" id="x1" value="${xf || today().slice(0, 8) + "01"}"></label><label class="mu">Đến ngày<input type="date" id="x2" value="${xt || today()}"></label></div>
  <button class="btn p" id="xb" style="width:100%;margin-top:8px">Xuất file</button></div>
  <div class="card"><div class="sec"><span>Dữ liệu</span></div><button class="btn p" id="cp" style="width:100%" ${nw ? "" : "disabled"}>Sao chép ${nw} giao dịch mới để dán vào Sheet</button><div class="mu" style="margin:6px 0 12px">Dán vào cột H–N: Ngày, Mục, TK 1, Số tiền, TK 2, Số tiền, Ghi chú. Giao dịch nhiều dòng sẽ xuống dòng tiếp theo.</div>
