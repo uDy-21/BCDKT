@@ -343,6 +343,10 @@
       .dw input { width: 100%; box-sizing: border-box; color: transparent !important; }
       .dw input::-webkit-datetime-edit, .dw input::-webkit-date-and-time-value { opacity: 0; }
       .dl { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--tx); }
+      .hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .hold::before { content: ""; position: absolute; inset: 0; background: var(--neg); opacity: 0.45; transform: scaleX(0); transform-origin: left; }
+      .hold.go::before { transform: scaleX(1); transition: transform 3s linear; }
+      .hold span { position: relative; pointer-events: none; }
     </style>
   </head>
   <body>
@@ -1849,7 +1853,6 @@
           ["L", "Nợ phải trả"],
           ["E", "Vốn chủ sở hữu (các quỹ)"],
         ];
-        const nw = st.e.filter((x) => !x.s).length;
         $("set").innerHTML =
           `<div class="card"><div class="sec"><span>Đồng bộ</span></div>
             <div class="mu">${syncText()}</div>
@@ -1894,8 +1897,8 @@
  <div class="card"><div class="sec"><span>Xuất nhật ký (.xlsx)</span></div>
  <div class="row"><label class="mu">Từ ngày<input type="date" id="x1" value="${xf || today().slice(0, 8) + "01"}"></label><label class="mu">Đến ngày<input type="date" id="x2" value="${xt || today()}"></label></div>
  <button class="btn p" id="xb" style="width:100%;margin-top:8px">Xuất file</button></div>
- <div class="card"><div class="sec"><span>Dữ liệu</span></div><button class="btn p" id="cp" style="width:100%" ${nw ? "" : "disabled"}>Sao chép ${nw} giao dịch mới để dán vào Sheet</button><div class="mu" style="margin:6px 0 12px">Dán vào cột H–N: Ngày, Mục, TK 1, Số tiền, TK 2, Số tiền, Ghi chú. Giao dịch nhiều dòng sẽ xuống dòng tiếp theo.</div>
- <button class="btn" id="rs" style="width:100%">${arm === "all" ? "Chắc chắn? Bấm lần nữa để XÓA SẠCH sổ này (không hoàn tác)" : "Xóa toàn bộ dữ liệu sổ"}</button></div>` +
+ <div class="card"><div class="sec"><span>Dữ liệu</span></div>
+ <button type="button" class="btn hold" id="rs" style="width:100%"><span>Giữ 3 giây để xóa toàn bộ dữ liệu sổ</span></button></div>` +
           (smsg ? `<div class="ok">${smsg}</div>` : "");
       }
       $("set").onclick = (e) => {
@@ -2015,24 +2018,48 @@
           renderSet();
           return;
         }
-        if (t.id === "cp") {
-          copy();
-          return;
-        }
-        if (t.id === "rs") {
-          if (arm === "all") {
-            st = blank();
-            pd = null;
-            arm = "";
-            save();
-            smsg = "Đã tạo sổ trống.";
-            render();
-          } else {
-            arm = "all";
-            renderSet();
-          }
-        }
       };
+      /* giữ 3 giây mới xóa, thả sớm thì hủy */
+      let holdT = 0;
+      function holdStop() {
+        clearTimeout(holdT);
+        holdT = 0;
+        const b = $("rs");
+        if (b) b.classList.remove("go");
+      }
+      function holdStart(b) {
+        if (holdT) return;
+        b.classList.add("go");
+        holdT = setTimeout(() => {
+          holdT = 0;
+          if (!b.isConnected) return;
+          st = blank();
+          pd = null;
+          arm = "";
+          save();
+          smsg = "Đã tạo sổ trống.";
+          render();
+          renderSet();
+        }, 3000);
+      }
+      $("set").addEventListener("pointerdown", (e) => {
+        const b = e.target.closest("#rs");
+        if (!b || e.button) return;
+        b.onpointerleave = holdStop;
+        holdStart(b);
+      });
+      addEventListener("pointerup", holdStop);
+      addEventListener("pointercancel", holdStop);
+      addEventListener("blur", holdStop);
+      $("set").addEventListener("keydown", (e) => {
+        if (e.target.id !== "rs" || (e.key !== " " && e.key !== "Enter")) return;
+        e.preventDefault();
+        if (!e.repeat) holdStart(e.target);
+      });
+      addEventListener("keyup", holdStop);
+      $("set").addEventListener("contextmenu", (e) => {
+        if (e.target.closest("#rs")) e.preventDefault();
+      });
       let xf = "",
         xt = "";
       $("set").addEventListener("input", (e) => {
@@ -2161,49 +2188,6 @@
           } catch (x) {
             smsg = "Không xuất được. Kiểm tra mạng rồi thử lại.";
           }
-        renderSet();
-      }
-      function copy() {
-        const rows = [];
-        st.e
-          .filter((x) => !x.s)
-          .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id))
-          .forEach((x) => {
-            for (let i = 0; i < x.l.length; i += 2) {
-              const p = x.l[i],
-                q = x.l[i + 1];
-              rows.push(
-                [
-                  i ? "" : x.d.split("-").reverse().join("/"),
-                  i ? "" : x.m,
-                  p[0],
-                  p[1],
-                  q ? q[0] : "",
-                  q ? q[1] : "",
-                  i ? "" : x.n,
-                ].join("\t"),
-              );
-            }
-          });
-        const txt = rows.join("\n"),
-          ta = document.createElement("textarea");
-        ta.value = txt;
-        document.body.appendChild(ta);
-        ta.select();
-        let ok = false;
-        try {
-          ok = document.execCommand("copy");
-        } catch (x) {}
-        ta.remove();
-        if (!ok && navigator.clipboard)
-          navigator.clipboard.writeText(txt).then(
-            () => {
-              smsg = "Đã sao chép ✓";
-              renderSet();
-            },
-            () => {},
-          );
-        smsg = ok ? "Đã sao chép ✓" : "Không sao chép được tự động.";
         renderSet();
       }
       function render() {
