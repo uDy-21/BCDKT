@@ -1538,6 +1538,12 @@
         else delete st.an[a];
       }
       let tipD = "";
+      const fdate = (d) => d.split("-").reverse().join("/");
+      // ngày của bản ghi chú đang có hiệu lực; chưa có thì là ngày đang xem
+      function tipTitle(a, d) {
+        const k = Object.keys(verOf(a)).filter((k) => k <= d && verOf(a)[k]).sort().pop();
+        return `${a} · ${k && k > "0000-00-00" ? "từ " + fdate(k) : k ? "từ đầu" : "từ " + fdate(d)}`;
+      }
       const tip = document.createElement("div");
       tip.id = "tip";
       tip.hidden = true;
@@ -1556,7 +1562,7 @@
         if (!tip.hidden && document.activeElement === ta && a !== tipA) return;
         tipA = a;
         tipD = $("dt").value || today();
-        tip.querySelector("b").textContent = x ? x.m : `${a} · từ ${tipD.split("-").reverse().join("/")}`;
+        tip.querySelector("b").textContent = x ? x.m : tipTitle(a, tipD);
         ta.value = x ? x.n || "" : noteAt(a, tipD);
         tip.hidden = false;
         const r = btn.getBoundingClientRect();
@@ -1612,6 +1618,7 @@
           return;
         }
         setNote(tipA, tipD, ta.value);
+        tip.querySelector("b").textContent = tipTitle(tipA, tipD);
         document
           .querySelectorAll(`[data-i="${encodeURIComponent(tipA)}"]`)
           .forEach((b) => b.classList.toggle("has", !!noteAt(tipA, tipD)));
