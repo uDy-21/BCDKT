@@ -400,6 +400,7 @@
                   + Thêm dòng
                 </button>
                 <div style="margin-top: 8px"><input id="mn" placeholder="Ghi chú" /></div>
+                <div id="eb" class="hide" style="margin-top: 8px"></div>
                 <div id="md" style="margin-top: 10px"></div>
                 <button class="btn p" id="mg" style="margin-top: 8px; width: 100%">
                   Ghi giao dịch
@@ -1252,8 +1253,7 @@
         }
       };
       let balOpen = window.matchMedia && matchMedia("(min-width:820px)").matches;
-      const lastD = () => st.e.reduce((m, x) => (x.d > m ? x.d : m), "0000");
-      $("dt").value = today() > lastD() ? today() : lastD();
+      $("dt").value = today();
       $("dt").onchange = () => {
         if (!$("dt").value) $("dt").value = today();
         render();
@@ -1440,7 +1440,7 @@
                   const h = human(x);
                   return `<div class="e"><div class="n">${i + 1}</div>
                     <div class="b"><div><span class="t">${x.m}</span> <button type="button" class="ni${x.n ? " has" : ""}" data-j="${x.id}" aria-label="Ghi chú giao dịch">ⓘ</button></div>
-                    <div class="mu">${h.sub}</div></div>${h.a == null ? "" : `<div class="amt ${ac(h)}">${am(h)}</div>`}<button class="x" data-id="${x.id}">${arm === "e" + x.id ? "Xóa thật?" : "Xóa"}</button></div>`;
+                    <div class="mu">${h.sub}</div></div>${h.a == null ? "" : `<div class="amt ${ac(h)}">${am(h)}</div>`}<button class="x" data-edit="${x.id}">Sửa</button><button class="x" data-id="${x.id}">${arm === "e" + x.id ? "Xóa thật?" : "Xóa"}</button></div>`;
                 })
                 .join("")
             : `<div class="mu">Chưa có giao dịch nào trong ngày này.${st.e.length ? "" : "<br><br>Sổ mới: gõ “đặt số dư đầu tiền mặt 5000” để nhập số dư ban đầu, “thêm quỹ du lịch” để thêm quỹ, rồi ghi giao dịch như “ăn 46”."}</div>`) +
@@ -1450,6 +1450,7 @@
       $("dy").onclick = (e) => {
         const t = e.target;
         if (!t.classList.contains("x")) return;
+        if (t.dataset.edit) return startEdit(+t.dataset.edit);
         const id = +t.dataset.id;
         dmsg = "";
         if (arm === "e" + id) {
@@ -1636,7 +1637,7 @@
         const r = document.createElement("div");
         r.className = "row";
         r.style.marginTop = "8px";
-        r.innerHTML = `<select>${opts(a)}</select><input class="sm" inputmode="decimal" placeholder="±Số tiền"><button class="x" type="button" style="flex:0 0 28px">✕</button>`;
+        r.innerHTML = `<select>${opts(a, true)}</select><input class="sm" inputmode="decimal" placeholder="±Số tiền"><button class="x" type="button" style="flex:0 0 28px">✕</button>`;
         r.querySelector("button").onclick = () => {
           if ($("ml").children.length > 2) {
             r.remove();
@@ -1683,7 +1684,7 @@
       function refreshSel() {
         [...$("ml").querySelectorAll("select")].forEach((s) => {
           const v = s.value;
-          s.innerHTML = opts(v);
+          s.innerHTML = opts(v, true);
         });
       }
       $("mr").onclick = () => mrow();
@@ -1731,6 +1732,41 @@
         save();
       });
 
+      /* sửa giao dịch đã ghi: nạp vào form nhập thủ công, lưu thì thay đúng giao dịch đó */
+      let editId = null;
+      const fnum = (v) => String(v).replace(".", ",");
+      function stopEdit() {
+        editId = null;
+        $("eb").classList.add("hide");
+        $("mg").textContent = "Ghi giao dịch";
+      }
+      function startEdit(id) {
+        const x = st.e.find((e) => e.id === id);
+        if (!x) return;
+        editId = id;
+        $("man").open = true;
+        $("mm").value = x.m;
+        $("mn").value = x.n || "";
+        $("ml").innerHTML = "";
+        x.l.forEach(([a, v]) => {
+          mrow(a);
+          $("ml").lastChild.querySelector("input").value = fnum(v);
+        });
+        while ($("ml").children.length < 2) mrow();
+        $("eb").classList.remove("hide");
+        $("eb").innerHTML = `<div class="row"><b style="flex:1">Đang sửa giao dịch “${esc(x.m)}”</b><button class="btn xs" id="ex2" type="button" style="flex:0 0 auto;padding:6px 12px">Hủy sửa</button></div>
+          <label class="mu" style="display:block;margin-top:6px">Ngày<input type="date" id="ed" value="${x.d}"></label>`;
+        dmyBox($("ed"));
+        $("ex2").onclick = () => {
+          stopEdit();
+          $("mm").value = $("mn").value = "";
+          $("me").textContent = "";
+          resetMan();
+        };
+        $("mg").textContent = "Lưu thay đổi";
+        manLive();
+        $("man").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
       $("mg").onclick = () => {
         const l = manLegs();
         const e = $("me");
@@ -1741,6 +1777,24 @@
         const d = diff(l);
         if (d) {
           e.textContent = `Chưa cân, lệch ${fmt(d)}: tổng thay đổi tài sản phải bằng thay đổi nợ + quỹ.`;
+          return;
+        }
+        if (editId !== null) {
+          const x = st.e.find((e) => e.id === editId);
+          if (x) {
+            x.m = $("mm").value.trim();
+            x.l = l;
+            x.n = $("mn").value.trim();
+            x.d = $("ed").value || x.d;
+            x.q = "";
+            $("dt").value = x.d;
+            save();
+            render();
+          }
+          stopEdit();
+          ["mm", "mn"].forEach((i) => ($(i).value = ""));
+          resetMan();
+          e.innerHTML = '<span class="pos">Đã lưu thay đổi ✓</span>';
           return;
         }
         add($("mm").value.trim(), l, $("mn").value.trim());
