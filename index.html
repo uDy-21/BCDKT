@@ -1955,7 +1955,9 @@
  <div class="row"><label class="mu">Từ ngày<input type="date" id="x1" value="${xf || today().slice(0, 8) + "01"}"></label><label class="mu">Đến ngày<input type="date" id="x2" value="${xt || today()}"></label></div>
  <button class="btn p" id="xb" style="width:100%;margin-top:8px">Xuất file</button></div>
  <div class="card"><div class="sec"><span>Dữ liệu</span></div>
- <button type="button" class="btn hold" id="rs" style="width:100%"><span>Nhấn giữ để xóa toàn bộ dữ liệu sổ</span></button></div>` +
+ <div class="row"><button class="btn" id="bx">Xuất sao lưu (.json)</button><button class="btn" id="bi">Nhập sao lưu</button></div>
+ <button type="button" class="btn hold" id="rs" style="margin-top:8px;width:100%"><span>Nhấn giữ để xóa toàn bộ dữ liệu sổ</span></button></div>` +
+ 
           (smsg ? `<div class="ok">${smsg}</div>` : "");
       }
       $("set").onclick = (e) => {
@@ -2101,6 +2103,53 @@
         }
       };
       /* giữ 3 giây mới xóa, thả sớm thì hủy */
+      /* sao lưu / khôi phục .json */
+      const backupOk = (d) =>
+        d && Array.isArray(d.e) && d.acc && ["A", "L", "E"].every((g) => Array.isArray(d.acc[g])) &&
+        d.e.every((x) => x && Array.isArray(x.l) && typeof x.d === "string");
+      function exportJson() {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: "application/json" }));
+        a.download = `so-chi-tieu_${today()}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      function importJson() {
+        const f = document.createElement("input");
+        f.type = "file";
+        f.accept = ".json,application/json";
+        f.onchange = async () => {
+          const file = f.files[0];
+          if (!file) return;
+          let d = null;
+          try {
+            d = JSON.parse(await file.text());
+          } catch (x) {}
+          if (!backupOk(d)) smsg = "File không phải bản sao lưu của app.";
+          else if (!confirm(`Thay toàn bộ sổ hiện tại bằng bản sao lưu (${d.e.length} giao dịch)?`)) return;
+          else {
+            const old = st,
+              b = blank();
+            st = { ...b, ...d, op: d.op || {}, rules: d.rules || b.rules, pre: d.pre || [], al: d.al || {}, off: d.off || {}, notes: d.notes || {} };
+            if (fullDiff() !== 0) {
+              st = old;
+              smsg = "Bản sao lưu bị lệch sổ nên không nhập.";
+            } else {
+              pd = null;
+              resetMan();
+              save();
+              render();
+              smsg = `Đã nhập ${d.e.length} giao dịch.`;
+            }
+          }
+          renderSet();
+        };
+        f.click();
+      }
+      $("set").addEventListener("click", (e) => {
+        if (e.target.id === "bx") exportJson();
+        if (e.target.id === "bi") importJson();
+      });
       let holdT = 0;
       function holdStop() {
         clearTimeout(holdT);
