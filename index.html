@@ -134,6 +134,7 @@
         flex: 1;
       }
       .row .sm {
+        
         flex: 0 0 110px;
       }
       .row .xs {
@@ -374,7 +375,7 @@
                   autocorrect="off"
                   spellcheck="false"
                   enterkeyhint="done"
-                /><button class="btn p sm" id="go" style="flex: 0 0 80px">Hiểu</button>
+                />
               </div>
               <div class="row" style="margin-top: 8px">
                 <button class="btn xs" id="dp" type="button">‹</button
@@ -1249,7 +1250,7 @@
       $("ex").onclick = (e) => {
         if (e.target.classList.contains("chip")) {
           $("q").value = e.target.textContent;
-          run();
+          run(true);
         }
       };
       let balOpen = window.matchMedia && matchMedia("(min-width:820px)").matches;
@@ -1327,17 +1328,22 @@
       function table(l) {
         return `<table>${l.map(([a, v]) => `<tr><td>${a}</td><td class="${v < 0 ? "neg" : "pos"}">${sg(v)}</td></tr>`).join("")}</table>`;
       }
-      function run() {
+      function run(live) {
         const q = $("q").value,
-          c = command(q),
+          c = q.trim() ? command(q) : null,
           p = $("pv");
+        if (live === true && !q.trim()) return p.classList.add("hide");
         p.classList.remove("hide");
+        // đang gõ dở thì chưa hiểu cũng không báo lỗi đỏ
+        const soft = (t) => (p.innerHTML = `<div class="mu">${t}</div>`);
         if (c) {
           if (c.err) {
-            p.innerHTML = `<div class="err">${c.err}</div>`;
+            if (live === true) soft(c.err);
+            else p.innerHTML = `<div class="err">${c.err}</div>`;
             return;
           }
           if (c.now) {
+            if (live === true) return soft(`${c.s} · nhấn Enter để thực hiện`);
             $("q").value = "";
             c.apply();
             p.innerHTML = `<div class="mu">${c.s}</div>`;
@@ -1363,7 +1369,8 @@
         }
         const r = parse(q);
         if (r.err) {
-          p.innerHTML = `<div class="err">${r.err}</div>`;
+          if (live === true) soft(r.err);
+          else p.innerHTML = `<div class="err">${r.err}</div>`;
           return;
         }
         const hh = human({ m: r.m, l: r.l }),
@@ -1371,7 +1378,7 @@
         p.innerHTML =
           `<div class="sent">${r.s}</div>${hh.a == null ? tb : `<details open><summary class="mu">Xem chi tiết bút toán</summary>${tb}</details>`}<div class="mu" style="margin:8px 0">${r.n ? "Ghi chú: " + r.n + " · " : ""}Ngày ${fd($("dt").value)} · Mục: ${r.m}</div>` +
           (r.bad
-            ? `<div class="err">Chưa cân, lệch ${fmt(r.bad)}: tổng thay đổi tài sản phải bằng thay đổi nợ + quỹ. Sửa lệnh rồi bấm Hiểu lại.</div>`
+            ? `<div class="err">Chưa cân, lệch ${fmt(r.bad)}: tổng thay đổi tài sản phải bằng thay đổi nợ + quỹ. Sửa lại lệnh.</div>`
             : `<div class="row"><button class="btn p" id="ok">Ghi vào sổ</button><button class="btn" id="no">Hủy</button></div>`);
         if (r.bad) return;
         $("ok").onclick = () => {
@@ -1381,10 +1388,19 @@
           $("q").focus();
         };
         $("no").onclick = () => p.classList.add("hide");
+        // Enter: ghi luôn lệnh vừa xem trước (lệnh quản lý như xóa tài khoản vẫn phải bấm Thực hiện)
+        if (live === false) $("ok").onclick();
       }
-      $("go").onclick = run;
+      // xem trước theo từng chữ; Enter ghi luôn lệnh đang hiện
+      let liveT = 0;
+      $("q").oninput = () => {
+        clearTimeout(liveT);
+        liveT = setTimeout(() => run(true), 200);
+      };
       $("q").onkeydown = (e) => {
-        if (e.key === "Enter") run();
+        if (e.key !== "Enter" || e.isComposing) return;
+        clearTimeout(liveT);
+        run(false);
       };
       function add(m, l, n, q) {
         st.e.push({ id: nid(), d: $("dt").value || today(), m, l, n: n || "", s: 0, q: q || "" });
