@@ -1529,9 +1529,9 @@
           E = t(st.acc.E),
           df = Math.round((A - N - E) * 100) / 100;
         $("bal").innerHTML =
-          `<div class="ok"><div class="mu">Tổng tài sản đến hết ngày ${fd(d)}</div>
-            <div class="hero">${fmt(A)} <span class="mu">≈ ${(A / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu đồng</span></div>
-            <div class="mu">Nợ ${fmt(N)} · Phần của bạn (các quỹ) ${fmt(E)} · ${df == 0 ? `<span class="pos">✓ Sổ khớp</span>` : `<span class="neg">Lệch ${fmt(df)} giữa tài sản và nợ + quỹ</span>`}</div>${fdv ? `<div style="margin-top:6px"><button class="btn" id="fx" type="button">Tổng sổ đang lệch ${fmt(fdv)} · Sửa lệch</button></div>` : ""}</div>` +
+          `<div class="ok"><div class="mu">Vốn chủ sở hữu đến hết ngày ${fd(d)}</div>
+            <div class="hero">${fmt(E)} <span class="mu">≈ ${(E / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu đồng</span></div>
+            <div class="mu">Tổng tài sản ${fmt(A)} · Nợ ${fmt(N)} · ${df == 0 ? `<span class="pos">✓ Sổ khớp</span>` : `<span class="neg">Lệch ${fmt(df)} giữa tài sản và nợ + quỹ</span>`}</div>${fdv ? `<div style="margin-top:6px"><button class="btn" id="fx" type="button">Tổng sổ đang lệch ${fmt(fdv)} · Sửa lệch</button></div>` : ""}</div>` +
           `<details id="bdd"${balOpen ? " open" : ""}><summary class="mu" style="margin-bottom:8px">Chi tiết tài khoản</summary>` +
           sec("Tài sản", st.acc.A, b) +
           sec("Nợ phải trả", st.acc.L, b) +
