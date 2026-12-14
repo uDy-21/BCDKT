@@ -134,7 +134,6 @@
         flex: 1;
       }
       .row .sm {
-        
         flex: 0 0 110px;
       }
       .row .xs {
@@ -543,6 +542,7 @@
         all.forEach((a) => (m[norm(a)] = a));
         for (const [k, v] of Object.entries(AL0)) if (all.includes(D(v))) m[k] = D(v);
         for (const [k, v] of Object.entries(st.al)) if (all.includes(v)) m[k] = v;
+        if (skipKw) for (const r of st.rules) r.k.forEach((k) => delete m[k]);
         return m;
       }
 
@@ -646,7 +646,20 @@
           bad: diff(l),
         };
       }
+      // tên gọi tắt trùng từ khóa chi tiêu (vd. tắt “an” cho Quỹ ăn): thử lại, ưu tiên từ khóa
+      let skipKw = false;
       function parse(text) {
+        const r = parseRaw(text);
+        if (!r.err || !r.err.startsWith("Chưa hiểu")) return r;
+        skipKw = true;
+        try {
+          const r2 = parseRaw(text);
+          return r2.err ? r : r2;
+        } finally {
+          skipKw = false;
+        }
+      }
+      function parseRaw(text) {
         if (!text.trim()) return { err: "Bạn chưa gõ gì." };
         if ((text.match(/(^|[\s:,;])[+\-−]\s*\d/g) || []).length >= 2) return raw(text);
         const tk = text
@@ -1978,7 +1991,7 @@
           ["E", "Vốn chủ sở hữu (các quỹ)"],
         ];
         $("set").innerHTML =
-          `<div style="margin-bottom:12px"><a class="btn xs" href="https://docs.google.com/document/d/1FpSIfba2DkQYr_d1j0azBUfoj2uH29jbK13xHYNXhcQ/edit?usp=sharing" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;width:auto;padding:12px 14px">Hướng dẫn sử dụng ↗</a></div>
+          `<div style="margin-bottom:10px"><a class="btn xs" href="https://docs.google.com/document/d/1FpSIfba2DkQYr_d1j0azBUfoj2uH29jbK13xHYNXhcQ/edit?usp=sharing" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;width:auto;padding:6px 14px">Hướng dẫn sử dụng ↗</a></div>
             <div class="card"><div class="sec"><span>Tài khoản trong bảng số dư</span></div>` +
           G.map(
             ([g, t]) =>
