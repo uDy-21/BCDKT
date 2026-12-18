@@ -2356,7 +2356,7 @@
         // bảng cân đối: tài sản bên trái, nguồn vốn bên phải
         const sheetAt = (d) => {
           const b = bals(d);
-          title(row++, `BẢNG CÂN ĐỐI KẾ TOÁN đến hết ngày ${dmy(d)} (nghìn đồng)`);
+          title(row++, `BẢNG CÂN ĐỐI đến hết ngày ${dmy(d)} (nghìn đồng)`);
           merged(row, 1, 2, "TÀI SẢN", { b: 1, bg: SUB });
           cell(row, 3, "Số tiền", { b: 1, bg: SUB });
           merged(row, 4, 6, "NGUỒN VỐN", { b: 1, bg: SUB });
