@@ -6,7 +6,7 @@
     <title>Sổ chi tiêu</title>
     <meta
       name="claude:search"
-      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 50 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
+      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 46 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
     />
     <style>
       :root {
@@ -449,27 +449,14 @@
       <div id="set" class="hide"></div>
     </div>
     <script>
+      // tên gọi tắt có sẵn (chỉ tên chung). Tên gọi tắt riêng của bạn đặt ở Cài đặt → Sửa
       const AL0 = {
         tm: "Tiền mặt",
         cash: "Tiền mặt",
-        vcb: "Vietcombank",
-        lio: "Liobank",
-        techcombank: "Tech",
-        tcb: "Tech",
-        cdtech: "CD Tech",
-        "the tin dung": "CD Tech",
-        the: "CD Tech",
-        "tin dung": "CD Tech",
-        mb: "MBBank",
-        "chung khoan": "VNDIRECT",
-        vang: "Au",
-        "tro phai thu": "Tiền trọ phải thu",
-        "tien tro": "Tiền trọ giữ hộ",
         "no phai tra": "Nợ phải trả",
       };
       const SPEC = [
         ["chuyen", ["doi tien", "chuyen", "rut", "nap"]],
-        ["tro", ["nhan tro", "thu tro", "nhan no tro"]],
         ["luong", ["luong", "nhan luong"]],
         ["lai", ["lai", "ln"]],
         ["trathe", ["tra the", "tra no"]],
@@ -508,7 +495,7 @@
         return {
           e: [],
           acc: {
-            A: ["Tiền mặt", "Ngân hàng","Tài sản","Nợ phải thu"],
+            A: ["Tiền mặt", "Ngân hàng", "Nợ phải thu"],
             L: ["Nợ phải trả"],
             E: [ "Lương", "Quỹ ăn", "Quỹ sinh hoạt","Quỹ tiết kiệm","Quỹ du lịch","Quỹ khẩn cấp"],
           },
@@ -569,6 +556,13 @@
       const isL = (a) => st.acc.L.includes(a),
         isE = (a) => st.acc.E.includes(a);
       // D("tên gốc") trả về tên hiện tại sau khi đổi tên
+      // tài khoản tiền mặc định khi lệnh không nêu: Tiền mặt, nếu không có thì tài khoản tiền đầu tiên
+      const dflt = () => {
+        const c = D("Tiền mặt");
+        return st.acc.A.includes(c) && !gone(c)
+          ? c
+          : st.acc.A.find((a) => !gone(a) && a !== D("Nợ phải thu")) || c;
+      };
       const D = (n) => (ALL().includes(n) ? n : (st.rn && st.rn[n]) || n);
       function amap() {
         const m = {},
@@ -836,7 +830,7 @@
             total;
           if (!sl.length) {
             total = fsum;
-            sl = [{ a: D("Tiền mặt"), v: total }];
+            sl = [{ a: dflt(), v: total }];
           } else total = sl.reduce((s, p) => s + p.v, 0);
           const rem = Math.round((total - fsum) * 100) / 100;
           if (rem < 0)
@@ -892,7 +886,7 @@
         } else if (kind == "nhan") {
           if (!fund)
             return { err: "Nhận vào quỹ nào? Ví dụ: “nhận 100 tiền mặt quỹ ăn”." };
-          const a = src[0] || D("Tiền mặt");
+          const a = src[0] || dflt();
           m = "Nhận";
           l = [
             [a, isL(a) ? -A : A],
@@ -900,7 +894,7 @@
           ];
           s = `Nhận ${fmt(A)}: ${a} ${isL(a) ? "giảm" : "tăng"}, ${fund} tăng`;
         } else if (kind == "exp") {
-          const a = src[0] || D("Tiền mặt"),
+          const a = src[0] || dflt(),
             fn = fund || exp.f;
           m = exp.m;
           const liab = src.find(isL),
@@ -921,25 +915,20 @@
             [fn, -A],
           ];
           s = `Chi ${fmt(A)} cho ${exp.m.toLowerCase()}, ${isL(a) ? "ghi nợ " + a : "trả bằng " + a}, trừ vào ${fn}`;
-        } else if (kind == "tro") {
-          const a = src[0] || D("Vietcombank");
-          m = "Nhận nợ trọ";
-          l = [
-            [a, A],
-            [D("Tiền trọ phải thu"), -A],
-          ];
-          s = `Nhận ${fmt(A)} tiền trọ vào ${a}`;
         } else if (kind == "luong") {
-          const a = src[0] || D("Tech");
+          const a = src[0] || dflt(),
+            inc = D("Lương");
+          if (!LIVE().includes(inc)) return { err: "Chưa có quỹ “Lương” để ghi thu nhập. Thêm bằng lệnh: thêm quỹ lương." };
           m = "Lương";
           l = [
             [a, A],
-            [D("Lương"), A],
+            [inc, A],
           ];
           s = `Nhận lương ${fmt(A)} vào ${a}`;
         } else if (kind == "lai") {
-          const a = src[0] || D("Liobank"),
-            fn = fund || (a == D("VNDIRECT") ? D("Quỹ đầu tư") : D("Quỹ TS"));
+          const a = src[0] || dflt(),
+            fn = fund || D("Quỹ tiết kiệm");
+          if (!LIVE().includes(fn)) return { err: "Lãi cộng vào quỹ nào? Ví dụ: “lãi 50 tiền mặt quỹ tiết kiệm”." };
           m = "LN";
           l = [
             [a, A],
@@ -951,14 +940,13 @@
             err: "Trả nợ, nhận nợ, cho mượn không đụng tới quỹ (quỹ đã tính lúc chi). Bỏ tên quỹ rồi thử lại.",
           };
         } else if (kind == "trathe") {
-          const a = src.find((x) => !isL(x)) || D("Tiền mặt"),
-            card = D("CD Tech"),
+          const a = src.find((x) => !isL(x)) || dflt(),
+            // thẻ tín dụng: khoản nợ có chữ “thẻ” trong tên, hoặc được đặt tên gọi tắt “the”
+            card = st.acc.L.find((x) => !gone(x) && (norm(x).split(" ").includes("the") || st.al.the === x)),
             debt = D("Nợ phải trả"),
             d =
               src.find(isL) ||
-              (LIVE().includes(card) && (nt.join(" ").includes("tra the") || !LIVE().includes(debt))
-                ? card
-                : debt);
+              (card && (nt.join(" ").includes("tra the") || !LIVE().includes(debt)) ? card : debt);
           m = "Trả nợ";
           l = [
             [a, -A],
@@ -981,7 +969,9 @@
           ];
           s = `Được trả hộ ${fmt(A)}: ${f} giảm, ${d} tăng`;
         } else if (kind == "chovay") {
-          const a = src[0] || D("Tiền mặt");
+          const a = src[0] || dflt();
+          if (!LIVE().includes(D("Nợ phải thu")))
+            return { err: "Chưa có tài khoản “Nợ phải thu”. Thêm bằng lệnh: thêm tài khoản nợ phải thu." };
           m = "Ghi nợ";
           l = [
             [a, -A],
@@ -989,7 +979,9 @@
           ];
           s = `Cho mượn ${fmt(A)} (lấy từ ${a}), ghi vào Nợ phải thu`;
         } else {
-          const a = src[0] || D("Tiền mặt");
+          const a = src[0] || dflt();
+          if (!LIVE().includes(D("Nợ phải thu")))
+            return { err: "Chưa có tài khoản “Nợ phải thu”. Thêm bằng lệnh: thêm tài khoản nợ phải thu." };
           m = "Nhận nợ";
           l = [
             [a, A],
@@ -1320,16 +1312,15 @@
       }
 
       /* ---------- ui ---------- */
-      const EX = [
-        "ăn 50 vietcombank",
-        "xăng 50 tiền mặt",
-        "shopee 100 thẻ td",
-        "lương 5tr370 tech",
-        "chuyển acb vndirect 1000"
-      ];
-      $("ex").innerHTML = EX.map((x) => `<button class="chip" type="button">${x}</button>`).join(
-        "",
-      );
+      // lệnh mẫu dựng từ tài khoản thật của sổ, không gắn với tên riêng nào
+      function renderEx() {
+        const a = LIVE().filter((x) => st.acc.A.includes(x) && x !== D("Nợ phải thu")),
+          x = a[0] || "tiền mặt",
+          ex = [`ăn 50 ${x}`, `xăng 50 ${x}`, `lương 5tr ${x}`];
+        if (a[1]) ex.push(`chuyển 100 ${x} sang ${a[1]}`);
+        if (LIVE().includes(D("Quỹ ăn"))) ex.push(`nhận 100 ${x} quỹ ăn`);
+        $("ex").innerHTML = ex.map((t) => `<button class="chip" type="button">${esc(t)}</button>`).join("");
+      }
       $("ex").onclick = (e) => {
         if (e.target.classList.contains("chip")) {
           $("q").value = e.target.textContent;
@@ -1542,7 +1533,7 @@
                     <div class="mu">${h.sub}</div></div>${h.a == null ? "" : `<div class="amt ${ac(h)}">${am(h)}</div>`}<button class="x" data-edit="${x.id}">Sửa</button><button class="x" data-id="${x.id}">${arm === "e" + x.id ? "Xóa thật?" : "Xóa"}</button></div>`;
                 })
                 .join("")
-            : `<div class="mu">Chưa có giao dịch nào trong ngày này.${st.e.length ? "" : "<br><br>Sổ mới: gõ “đặt số dư đầu tiền mặt 5000” để nhập số dư ban đầu, “thêm quỹ du lịch” để thêm quỹ, rồi ghi giao dịch như “ăn 46”."}</div>`) +
+            : `<div class="mu">Chưa có giao dịch nào trong ngày này.${st.e.length ? "" : "<br><br><b>Bắt đầu:</b><br>1. Nhập số tiền bạn đang có: “đặt số dư đầu tiền mặt 500”.<br>2. Thêm quỹ của riêng bạn: “thêm quỹ đi lại”.<br>3. Ghi giao dịch đầu tiên: “ăn 50 tiền mặt” rồi nhấn Enter.<br>Cần giải thích: <b>Cài đặt → Hướng dẫn sử dụng</b>."}</div>`) +
           (dmsg ? `<div class="err" style="margin-top:6px">${dmsg}</div>` : "");
       }
       let dmsg = "";
@@ -1587,7 +1578,7 @@
       function sec(t, list, b) {
         const tot = list.reduce((s, a) => s + b[a], 0);
         list = list.filter((a) => !gone(a) || Math.round(b[a] * 100));
-        return `<div class="card"><div class="sec"><span>${t}</span><span>${fmt(tot)}</span></div><table>${list.map((a) => `<tr class="${b[a] == 0 ? "z" : ""}"><td>${a} <button type="button" class="ni${noteAt(a, $("dt").value || today()) ? " has" : ""}" data-i="${encodeURIComponent(a)}" aria-label="Ghi chú tài khoản">ⓘ</button></td><td class="${b[a] < 0 ? "neg" : ""}">${fmt(b[a])}</td></tr>`).join("")}</table></div>`;
+        return `<div class="card"><div class="sec"><span title="${{"Tài sản": "Tiền và của cải bạn đang có, nằm ở đâu", "Nợ phải trả": "Số tiền đang giữ nhưng phải trả lại người khác", "Vốn chủ sở hữu": "Phần thật sự của bạn, chia thành các quỹ theo mục đích"}[t] || ""}">${t}</span><span>${fmt(tot)}</span></div><table>${list.map((a) => `<tr class="${b[a] == 0 ? "z" : ""}"><td>${a} <button type="button" class="ni${noteAt(a, $("dt").value || today()) ? " has" : ""}" data-i="${encodeURIComponent(a)}" aria-label="Ghi chú tài khoản">ⓘ</button></td><td class="${b[a] < 0 ? "neg" : ""}">${fmt(b[a])}</td></tr>`).join("")}</table></div>`;
       }
       function renderBal() {
         const d = $("dt").value,
@@ -1599,7 +1590,7 @@
           E = t(st.acc.E),
           df = Math.round((A - N - E) * 100) / 100;
         $("bal").innerHTML =
-          `<div class="ok"><div class="mu">Vốn chủ đến hết ngày ${fd(d)}</div>
+          `<div class="ok"><div class="mu" title="Vốn chủ = Tài sản − Nợ: phần thật sự của bạn">Vốn chủ đến hết ngày ${fd(d)}</div>
             <div class="hero">${fmt(E)} <span class="mu">≈ ${(E / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu đồng</span></div>
             <div class="mu">Tổng tài sản ${fmt(A)} · Nợ ${fmt(N)} · ${df == 0 ? `<span class="pos">✓ Sổ khớp</span>` : `<span class="neg">Lệch ${fmt(df)} giữa tài sản và nợ + quỹ</span>`}</div>${fdv ? `<div style="margin-top:6px"><button class="btn" id="fx" type="button">Tổng sổ đang lệch ${fmt(fdv)} · Sửa lệch</button></div>` : ""}</div>` +
           `<details id="bdd"${balOpen ? " open" : ""}><summary class="mu" style="margin-bottom:8px">Chi tiết tài khoản</summary>` +
@@ -2497,6 +2488,7 @@
         refreshSel();
         renderPre();
         renderNotes();
+        renderEx();
       }
       document.querySelector(".tabs").onclick = (e) => {
         const t = e.target.dataset.t;
@@ -2514,7 +2506,7 @@
             ok: "☁ Đã đồng bộ giữa các thiết bị",
             slow: "☁ Chưa kết nối được máy chủ, đang dùng dữ liệu trên máy này",
             err: "⚠ Chưa lưu được lên máy chủ, sẽ thử lại. Dữ liệu vẫn nằm trên máy này",
-            local: "Chỉ lưu trên máy này (chưa bật đồng bộ)",
+            local: "Dữ liệu lưu trong trình duyệt của máy này",
             ro: "Tài khoản này chỉ có quyền xem nên sổ chỉ lưu trên máy này",
           }[sstat] || ""
         );
