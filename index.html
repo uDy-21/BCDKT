@@ -6,7 +6,7 @@
     <title>Sổ chi tiêu</title>
     <meta
       name="claude:search"
-      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 46 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
+      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 50 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
     />
     <style>
       :root {
@@ -681,8 +681,23 @@
         };
       }
       // tên gọi tắt trùng từ khóa chi tiêu (vd. tắt “an” cho Quỹ ăn): thử lại, ưu tiên từ khóa
-      let skipKw = false;
+      let skipKw = false,
+        protectMode = false,
+        blockedFlag = false;
       function parse(text) {
+        const r = parse2(text);
+        // thử lại ở chế độ bảo vệ tên tài khoản nhiều chữ; chỉ nhận nếu nó thật sự khác và hợp lệ
+        protectMode = true;
+        blockedFlag = false;
+        try {
+          const r2 = parse2(text);
+          if (!r2.err && blockedFlag) return r2;
+        } finally {
+          protectMode = false;
+        }
+        return r;
+      }
+      function parse2(text) {
         const r = parseRaw(text);
         if (!r.err || !r.err.startsWith("Chưa hiểu")) return r;
         skipKw = true;
@@ -717,11 +732,23 @@
           return { err: "Chưa thấy số tiền. Thử: “ăn 46”, “xăng 50”, “1tr5” = 1.500." };
         let kind = null,
           exp = null;
+        // chế độ bảo vệ: chữ nằm trong tên tài khoản nhiều chữ không được dùng làm cụm lệnh
+        const prot = tk.map(() => false);
+        if (protectMode)
+          scanP(nt, tk.map(() => false), amap()).forEach((o) => {
+            if (o.e - o.p >= 2) for (let i = o.p; i < o.e; i++) prot[i] = true;
+          });
         for (const [kd, ks] of SPEC) {
-          if (scan(nt, u, Object.fromEntries(ks.map((k) => [k, 1]))).length) {
+          const um = u.map((x, i) => x || prot[i]),
+            hit = scan(nt, um, Object.fromEntries(ks.map((k) => [k, 1]))).length;
+          if (hit) {
+            um.forEach((x, i) => {
+              if (x && !prot[i]) u[i] = true;
+            });
             kind = kd;
             break;
           }
+          if (protectMode && scan(nt, [...u], Object.fromEntries(ks.map((k) => [k, 1]))).length) blockedFlag = true;
         }
         // "đổi" chỉ nhận khi đúng dấu hoặc đứng đầu lệnh, tránh nhầm với "đôi giày"
         if (!kind) {
@@ -876,6 +903,16 @@
           const a = src[0] || D("Tiền mặt"),
             fn = fund || exp.f;
           m = exp.m;
+          const liab = src.find(isL),
+            cash = src.find((x) => !isL(x));
+          if (!fn && down && liab && cash) {
+            // đã có nợ và tiền: trả nợ, hai bên cùng giảm
+            const l2 = [
+              [cash, -A],
+              [liab, -A],
+            ];
+            return { m: "Trả nợ", l: l2, s: `Trả ${fmt(A)} cho ${liab}, lấy từ ${cash}`, n: "", bad: diff(l2) };
+          }
           if (!fn) return { err: "Trừ vào quỹ nào? Ví dụ: “chi 50 quỹ khẩn cấp”." };
           if (!LIVE().includes(fn))
             return { err: `Quỹ “${fn}” không còn trong danh sách. Sửa ở tab Cài đặt.` };
@@ -967,16 +1004,16 @@
       }
 
       /* ---------- lệnh quản lý sổ ---------- */
-      const OFF = "Tiền mặt ban đầu",
+      const OFFN = () => D("Lương"),
         GN = { A: "Tài sản", L: "Nợ phải trả", E: "Vốn chủ / quỹ" };
       const oneg = (a, d) => (st.acc.A.includes(a) ? d : -d);
       function shiftOff(a, d) {
-        if (a === OFF || !d) return 0;
+        if (a === OFFN() || !d) return 0;
         // sổ mới chưa có tài khoản đối ứng thì tự tạo
-        if (!st.acc.E.includes(OFF)) st.acc.E.push(OFF);
-        if (st.hid) delete st.hid[OFF];
+        if (!st.acc.E.includes(OFFN())) st.acc.E.push(OFFN());
+        if (st.hid) delete st.hid[OFFN()];
         const x = oneg(a, d);
-        st.op[OFF] = (st.op[OFF] || 0) + x;
+        st.op[OFFN()] = (st.op[OFFN()] || 0) + x;
         st.off = st.off || {};
         st.off[a] = (st.off[a] || 0) + x;
         return x;
@@ -1000,7 +1037,7 @@
         const ids = new Set(st.e.filter((x) => x.l.some((l) => l[0] === a)).map((x) => x.id));
         st.e = st.e.filter((x) => !ids.has(x.id));
         if (st.off && st.off[a]) {
-          st.op[OFF] = (st.op[OFF] || 0) - st.off[a];
+          st.op[OFFN()] = (st.op[OFFN()] || 0) - st.off[a];
           delete st.off[a];
         }
         for (const g of ["A", "L", "E"]) st.acc[g] = st.acc[g].filter((x) => x !== a);
@@ -1189,7 +1226,7 @@
           const ln = [`Nhóm: ${GN[g]}`];
           if (open)
             ln.push(
-              `Số dư đầu kỳ ${fmt(open)}${st.acc.E.includes(OFF) ? `, đối ứng với ${OFF} để bảng vẫn cân` : ""}`,
+              `Số dư đầu kỳ ${fmt(open)}${st.acc.E.includes(OFFN()) ? `, đối ứng với ${OFFN()} để bảng vẫn cân` : ""}`,
             );
           return {
             s: `Thêm tài khoản ${name}`,
@@ -1235,8 +1272,8 @@
             s: `Đặt số dư đầu kỳ của ${a} thành ${fmt(r.v)}`,
             lines: [
               `${fmt(old)} → ${fmt(r.v)}`,
-              ...(a !== OFF && dl2 && st.acc.E.includes(OFF)
-                ? [`${OFF} điều chỉnh ${sg(oneg(a, dl2))} để bảng vẫn cân`]
+              ...(a !== OFFN() && dl2 && st.acc.E.includes(OFFN())
+                ? [`${OFFN()} điều chỉnh ${sg(oneg(a, dl2))} để bảng vẫn cân`]
                 : []),
             ],
             apply() {
@@ -1248,15 +1285,15 @@
         if (/^(sua lech|can bang|can lai|can bang dau ky)$/.test(t)) {
           const d = fullDiff();
           if (!d) return { err: "Bảng đang cân, không có gì để sửa." };
-          if (!st.acc.E.includes(OFF)) return { err: `Không còn tài khoản “${OFF}” để cân lại.` };
+          if (!st.acc.E.includes(OFFN())) return { err: `Không còn tài khoản “${OFFN()}” để cân lại.` };
           return {
             s: `Sửa lệch ${fmt(d)}`,
             lines: [
-              `${OFF} điều chỉnh ${sg(d)} để Tài sản = Nợ + Vốn chủ`,
+              `${OFFN()} điều chỉnh ${sg(d)} để Tài sản = Nợ + Vốn chủ`,
               "Nên xem lại khoản nào gây lệch (vd: tài khoản thêm sai) nếu bạn muốn xóa nó thay vì cân lại.",
             ],
             apply() {
-              st.op[OFF] = (st.op[OFF] || 0) + d;
+              st.op[OFFN()] = (st.op[OFFN()] || 0) + d;
             },
           };
         }
@@ -1267,8 +1304,7 @@
           const a = amap()[nt.slice(2, k).join(" ")],
             n = cap(tk.slice(k + 1).join(" "));
           if (!a) return { err: `Không thấy tài khoản “${tk.slice(2, k).join(" ")}”.` };
-          if (a === OFF) return { err: `Không đổi tên “${OFF}” vì app dùng nó để cân sổ.` };
-          if (ALL().some((x) => norm(x) === norm(n) && x !== a))
+            if (ALL().some((x) => norm(x) === norm(n) && x !== a))
             return { err: `“${n}” đã có trong sổ.` };
           return {
             s: `Đổi tên ${a} thành ${n}`,
@@ -2036,7 +2072,7 @@
                   const k = encodeURIComponent(a);
                   return ed === a
                     ? `<div class="ar" data-n="${k}"><span class="ef"><input id="en" value="${esc(edv)}" placeholder="Tên tài khoản"><input id="ea" value="${esc(eda)}" placeholder="Tên gọi tắt, cách nhau dấu phẩy"></span><button class="x" data-es="1">Lưu</button><button class="x" data-eq="1">Hủy</button></div>`
-                    : `<div class="ar" data-n="${k}"><span class="dg" title="Kéo để sắp xếp">⠿</span><span class="an">${esc(a)}</span>${a === OFF ? "" : `<button class="x" data-en="${k}">Sửa</button>`}<button class="x" data-a="${k}" data-g="${g}">${arm === "a" + a ? "Xóa?" : "✕"}</button></div>${warn === a && leftIn(a) ? `<div class="aw">${esc(leftMsg(a))}</div>` : ""}`;
+                    : `<div class="ar" data-n="${k}"><span class="dg" title="Kéo để sắp xếp">⠿</span><span class="an">${esc(a)}</span><button class="x" data-en="${k}">Sửa</button><button class="x" data-a="${k}" data-g="${g}">${arm === "a" + a ? "Xóa?" : "✕"}</button></div>${warn === a && leftIn(a) ? `<div class="aw">${esc(leftMsg(a))}</div>` : ""}`;
                 })
                 .join("") +
               `</div>`,
@@ -2050,7 +2086,7 @@
           `<div class="gt" style="margin-top:12px">Thêm tài khoản</div>
             <div class="row"><input id="na" placeholder="Tên (vd: Momo)"><select id="ng" style="flex:0 0 150px"><option value="A">Tài sản</option><option value="L">Nợ phải trả</option><option value="E">Vốn chủ / quỹ</option></select></div>
  <div class="row" style="margin-top:8px"><input id="no" inputmode="decimal" placeholder="Số dư đầu kỳ (nếu có)"><input id="nl" placeholder="Tên gọi tắt, cách nhau dấu phẩy"></div>
- <button class="btn p" id="nb" style="margin-top:8px;width:100%">Thêm tài khoản</button><div class="mu" style="margin-top:6px">Số dư đầu kỳ tự đối ứng với “Tiền mặt ban đầu” để bảng vẫn cân.</div></div>
+ <button class="btn p" id="nb" style="margin-top:8px;width:100%">Thêm tài khoản</button><div class="mu" style="margin-top:6px">Số dư đầu kỳ tự đối ứng với “${OFFN()}” để bảng vẫn cân.</div></div>
  <div class="card"><div class="sec"><span>Mục và từ khóa</span></div>
    <div class="mu" style="margin-bottom:6px">Khi lệnh có từ khóa, app ghi vào mục và trừ quỹ tương ứng.</div>` +
           st.rules
@@ -2194,7 +2230,7 @@
               .map((s) => norm(s.trim()))
               .filter(Boolean),
           );
-          smsg = `Đã thêm “${n}”${o && st.acc.E.includes(OFF) ? `, số dư đầu kỳ đã đối ứng với ${OFF} để bảng vẫn cân` : ""}.`;
+          smsg = `Đã thêm “${n}”${o && st.acc.E.includes(OFFN()) ? `, số dư đầu kỳ đã đối ứng với ${OFFN()} để bảng vẫn cân` : ""}.`;
           save();
           render();
           return;
@@ -2356,7 +2392,7 @@
         // bảng cân đối: tài sản bên trái, nguồn vốn bên phải
         const sheetAt = (d) => {
           const b = bals(d);
-          title(row++, `BẢNG CÂN ĐỐI đến hết ngày ${dmy(d)} (nghìn đồng)`);
+          title(row++, `BẢNG CÂN ĐỐI KẾ TOÁN đến hết ngày ${dmy(d)} (nghìn đồng)`);
           merged(row, 1, 2, "TÀI SẢN", { b: 1, bg: SUB });
           cell(row, 3, "Số tiền", { b: 1, bg: SUB });
           merged(row, 4, 6, "NGUỒN VỐN", { b: 1, bg: SUB });
@@ -2435,7 +2471,25 @@
           }
         renderSet();
       }
+      /* sổ cũ có “Tiền mặt ban đầu”: gộp vào Lương (cùng là quỹ, tổng không đổi nên sổ vẫn cân) */
+      function mergeLegacy() {
+        const old = "Tiền mặt ban đầu";
+        if (!st.acc.E.includes(old)) return false;
+        const to = D("Lương") === old ? "Lương" : D("Lương");
+        if (!st.acc.E.includes(to)) st.acc.E.push(to);
+        st.e.forEach((x) => x.l.forEach((l) => l[0] === old && (l[0] = to)));
+        st.op[to] = (st.op[to] || 0) + (st.op[old] || 0);
+        delete st.op[old];
+        st.acc.E = st.acc.E.filter((a) => a !== old);
+        for (const k of Object.keys(st.al)) if (st.al[k] === old) st.al[k] = to;
+        st.rules.forEach((r) => r.f === old && (r.f = to));
+        (st.pre || []).forEach((p) => p.l.forEach((r) => r.a === old && (r.a = to)));
+        if (st.an) delete st.an[old];
+        if (st.hid) delete st.hid[old];
+        return true;
+      }
       function render() {
+        if (mergeLegacy()) save();
         renderBal();
         renderDay();
         renderUndo();
