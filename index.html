@@ -2623,17 +2623,18 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               // Gửi dữ liệu lên Firebase
               await batch.commit();
 
-              // Cập nhật trạng thái sau khi lưu thành công
-              for (const [k, v] of chunk) {
-                if (v === null) {
-                  synced.delete(k);
-                } else {
-                  synced.set(k, v);
-                }
+            // Cập nhật trạng thái sau khi lưu thành công
+            for (const [k, v] of chunk) {
+              if (v === null) {
+                synced.delete(k);
+              } else {
+                synced.set(k, v);
               }
             }
-          setStat("ok");
-        } catch (e) {
+          }
+        }
+        setStat("ok");
+      } catch (e) {
           console.error("Lỗi đồng bộ:", e);
           if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) {
             COL = null;
