@@ -2569,7 +2569,10 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               id: x.id,
               d: x.d,
               m: x.m,
-              l: x.l,
+              l: x.l.map(([a, v]) => ({
+    a: a,
+    v: v
+})),
               n: x.n || "",
               s: x.s ? 1 : 0,
               q: x.q || "",
@@ -2602,30 +2605,33 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
             for (const [k, v] of want) if (synced.get(k) !== v) ops.push([k, v]);
             for (const k of synced.keys()) if (!want.has(k)) ops.push([k, null]);
             
-            // Gửi dữ liệu hàng loạt sử dụng Batch (tối đa 500 tài liệu mỗi đợt)
+            // Gửi dữ liệu hàng loạt sử dụng Batch
             for (let i = 0; i < ops.length; i += 500) {
               const batch = firebase.firestore().batch();
               const chunk = ops.slice(i, i + 500);
-              
+
               for (const [k, v] of chunk) {
                 const docRef = COL.doc(k);
-                              if (v === null) {
+
+                if (v === null) {
                   batch.delete(docRef);
                 } else {
                   batch.set(docRef, JSON.parse(v));
                 }
-             }
+              }
 
-              
-              await batch.commit(); // Gửi cả cụm 500 yêu cầu cùng lúc lên máy chủ
-              
-              // Cập nhật trạng thái đồng bộ cục bộ sau khi lưu thành công
+              // Gửi dữ liệu lên Firebase
+              await batch.commit();
+
+              // Cập nhật trạng thái sau khi lưu thành công
               for (const [k, v] of chunk) {
-                if (v === null) synced.delete(k);
-                else synced.set(k, v);
+                if (v === null) {
+                  synced.delete(k);
+                } else {
+                  synced.set(k, v);
+                }
               }
             }
-          }
           setStat("ok");
         } catch (e) {
           console.error("Lỗi đồng bộ:", e);
@@ -2661,7 +2667,11 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               id: b.id,
               d: b.d,
               m: b.m,
-              l: b.l,
+              l: (b.l || []).map(item =>
+    Array.isArray(item)
+        ? item
+        : [item.a, item.v]
+),
               n: b.n || "",
               s: b.s ? 1 : 0,
               q: b.q || "",
