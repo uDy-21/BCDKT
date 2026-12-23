@@ -488,7 +488,7 @@
       /* ĐỒNG BỘ NHIỀU THIẾT BỊ (Firebase). Cấu hình nằm trong file riêng firebase-config.js
          (tạo cạnh index.html, nội dung: window.FIREBASE_CONFIG = { apiKey: "...", ... };).
          Không có file đó thì app chỉ lưu trên máy này. */
-      const firebaseConfig = {
+const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
   apiKey: "AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk",
   authDomain: "bcdkt-6b7a8.firebaseapp.com",
   projectId: "bcdkt-6b7a8",
