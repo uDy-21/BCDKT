@@ -6,7 +6,7 @@
     <title>Sổ chi tiêu</title>
     <meta
       name="claude:search"
-      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 46 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
+      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 50 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
     />
     <style>
       :root {
@@ -448,6 +448,7 @@
 
       <div id="set" class="hide"></div>
     </div>
+    <script src="firebase-config.js"></script>
     <script>
       // tên gọi tắt có sẵn (chỉ tên chung). Tên gọi tắt riêng của bạn đặt ở Cài đặt → Sửa
       const AL0 = {
@@ -484,26 +485,10 @@
         d.setDate(d.getDate() + n);
         return ymd(d);
       };
-      /* ĐỒNG BỘ NHIỀU THIẾT BỊ (Firebase). Dán đối tượng firebaseConfig của bạn vào đây.
-         Để null thì app chỉ lưu trên máy này. Ví dụ:
-         { apiKey: "...", authDomain: "xxx.firebaseapp.com", projectId: "xxx", appId: "..." } */
-    const firebaseConfig = {
-  apiKey: "AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk",
-  authDomain: "bcdkt-6b7a8.firebaseapp.com",
-  projectId: "bcdkt-6b7a8",
-  storageBucket: "bcdkt-6b7a8.firebasestorage.app",
-  messagingSenderId: "849117260269",
-  appId: "1:849117260269:web:9e39af5cf7c9161c245fe4",
-  measurementId: "G-ZY15T3YGH1"
-};const firebaseConfig = {
-  apiKey: "AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk",
-  authDomain: "bcdkt-6b7a8.firebaseapp.com",
-  projectId: "bcdkt-6b7a8",
-  storageBucket: "bcdkt-6b7a8.firebasestorage.app",
-  messagingSenderId: "849117260269",
-  appId: "1:849117260269:web:9e39af5cf7c9161c245fe4",
-  measurementId: "G-ZY15T3YGH1"
-};
+      /* ĐỒNG BỘ NHIỀU THIẾT BỊ (Firebase). Cấu hình nằm trong file riêng firebase-config.js
+         (tạo cạnh index.html, nội dung: window.FIREBASE_CONFIG = { apiKey: "...", ... };).
+         Không có file đó thì app chỉ lưu trên máy này. */
+      const FIREBASE_CONFIG = window.FIREBASE_CONFIG || null;
       let fbUser = null,
         fbUnsub = null,
         COL = null,
