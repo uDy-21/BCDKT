@@ -2612,9 +2612,13 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
                 if (v === null) {
                   batch.delete(docRef);
                 } else {
-                  batch.set(docRef, JSON.parse(v));
+                  const data = JSON.parse(v);
+                  if (data.l && Array.isArray(data.l)) {
+                    data.l = data.l.map(item => Array.isArray(item) ? { account: item[0], value: item[1] } : item);
+                  }
+                  batch.set(docRef, data);
                 }
-              }
+
               
               await batch.commit(); // Gửi cả cụm 500 yêu cầu cùng lúc lên máy chủ
               
@@ -2660,7 +2664,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               id: b.id,
               d: b.d,
               m: b.m,
-              l: b.l,
+              l: b.l ? b.l.map(item => (item && typeof item === 'object' && !Array.isArray(item)) ? [item.account, item.value] : item) : [],
               n: b.n || "",
               s: b.s ? 1 : 0,
               q: b.q || "",
