@@ -2614,7 +2614,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
                 } else {
                   batch.set(docRef, JSON.parse(v));
                 }
-
+             }
 
               
               await batch.commit(); // Gửi cả cụm 500 yêu cầu cùng lúc lên máy chủ
