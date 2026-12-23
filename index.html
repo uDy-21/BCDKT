@@ -484,7 +484,29 @@
         d.setDate(d.getDate() + n);
         return ymd(d);
       };
-      let COL = null,
+      /* ĐỒNG BỘ NHIỀU THIẾT BỊ (Firebase). Dán đối tượng firebaseConfig của bạn vào đây.
+         Để null thì app chỉ lưu trên máy này. Ví dụ:
+         { apiKey: "...", authDomain: "xxx.firebaseapp.com", projectId: "xxx", appId: "..." } */
+    const firebaseConfig = {
+  apiKey: "AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk",
+  authDomain: "bcdkt-6b7a8.firebaseapp.com",
+  projectId: "bcdkt-6b7a8",
+  storageBucket: "bcdkt-6b7a8.firebasestorage.app",
+  messagingSenderId: "849117260269",
+  appId: "1:849117260269:web:9e39af5cf7c9161c245fe4",
+  measurementId: "G-ZY15T3YGH1"
+};const firebaseConfig = {
+  apiKey: "AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk",
+  authDomain: "bcdkt-6b7a8.firebaseapp.com",
+  projectId: "bcdkt-6b7a8",
+  storageBucket: "bcdkt-6b7a8.firebasestorage.app",
+  messagingSenderId: "849117260269",
+  appId: "1:849117260269:web:9e39af5cf7c9161c245fe4",
+  measurementId: "G-ZY15T3YGH1"
+};
+      let fbUser = null,
+        fbUnsub = null,
+        COL = null,
         ready = false,
         synced = new Map(),
         dirty = false,
@@ -1533,7 +1555,7 @@
                     <div class="mu">${h.sub}</div></div>${h.a == null ? "" : `<div class="amt ${ac(h)}">${am(h)}</div>`}<button class="x" data-edit="${x.id}">Sửa</button><button class="x" data-id="${x.id}">${arm === "e" + x.id ? "Xóa thật?" : "Xóa"}</button></div>`;
                 })
                 .join("")
-            : `<div class="mu">Chưa có giao dịch nào trong ngày này.${st.e.length ? "" : "<br><br><b>Bắt đầu:</b><br>1. Nhập số tiền bạn đang có: “đặt số dư đầu tiền mặt 500”.<br>2. Thêm quỹ của riêng bạn: “thêm quỹ đi lại”.<br>3. Ghi giao dịch đầu tiên: “ăn 50 tiền mặt” rồi nhấn Enter.<br>Cần giải thích: <b>Cài đặt → Hướng dẫn sử dụng</b>."}</div>`) +
+            : `<div class="mu">Chưa có giao dịch nào trong ngày này.${st.e.length ? "" : "<br><br><b>Bắt đầu:</b><br>1. Nhập số tiền bạn đang có: “đặt số dư đầu tiền mặt 500”.<br>2. Thêm quỹ của riêng bạn: “thêm quỹ sách”.<br>3. Ghi giao dịch đầu tiên: “ăn 46 tiền mặt” rồi nhấn Enter.<br>Cần giải thích: <b>Cài đặt → Hướng dẫn sử dụng</b>."}</div>`) +
           (dmsg ? `<div class="err" style="margin-top:6px">${dmsg}</div>` : "");
       }
       let dmsg = "";
@@ -2053,6 +2075,7 @@
         ];
         $("set").innerHTML =
           `<div style="margin-bottom:10px"><a class="btn xs" href="https://docs.google.com/document/d/1FpSIfba2DkQYr_d1j0azBUfoj2uH29jbK13xHYNXhcQ/edit?usp=sharing" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;width:auto;padding:6px 14px">Hướng dẫn sử dụng ↗</a></div>
+            ${FIREBASE_CONFIG ? `<div class="card"><div class="sec"><span>Đồng bộ nhiều thiết bị</span></div>${fbUser ? `<div class="mu" style="margin-bottom:8px">Đã đăng nhập: ${esc(fbUser.email || fbUser.displayName || "")}<br>${esc(syncText())}</div><button class="btn" id="gout" style="width:100%">Đăng xuất</button>` : `<div class="mu" style="margin-bottom:8px">Đăng nhập để sổ tự đồng bộ giữa điện thoại và máy tính.</div><button class="btn p" id="gin" style="width:100%">Đăng nhập bằng Google</button>`}</div>` : ""}
             <div class="card"><div class="sec"><span>Tài khoản trong bảng số dư</span></div>` +
           G.map(
             ([g, t]) =>
@@ -2111,6 +2134,8 @@
           warn = null;
           if (!t.dataset.a) setTimeout(renderSet);
         }
+        if (t.id === "gin") return void fbSignIn();
+        if (t.id === "gout") return void fbSignOut();
         if (preClick(t)) return;
         if (t.dataset.back) {
           const a = decodeURIComponent(t.dataset.back);
@@ -2507,7 +2532,8 @@
             slow: "☁ Chưa kết nối được máy chủ, đang dùng dữ liệu trên máy này",
             err: "⚠ Chưa lưu được lên máy chủ, sẽ thử lại. Dữ liệu vẫn nằm trên máy này",
             local: "Dữ liệu lưu trong trình duyệt của máy này",
-            ro: "Tài khoản này chỉ có quyền xem nên sổ chỉ lưu trên máy này",
+            ro: "Cloud từ chối ghi (thiếu quyền). Dữ liệu vẫn nằm trên máy này",
+            out: "Chưa đăng nhập: dữ liệu chỉ lưu trên máy này",
           }[sstat] || ""
         );
       }
@@ -2598,7 +2624,7 @@
           }
           setStat("ok");
         } catch (e) {
-          if (e && e.code === "invalid_argument") {
+          if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) {
             COL = null;
             dirty = false;
             setStat("ro");
@@ -2688,38 +2714,91 @@
           render();
         }
       }
-      async function initSync() {
+      const FB_V = "10.12.2";
+      function loadScript(src) {
+        return new Promise((ok, no) => {
+          const c = document.createElement("script");
+          c.src = src;
+          c.onload = ok;
+          c.onerror = () => no(new Error("load " + src));
+          document.head.appendChild(c);
+        });
+      }
+      function detachSync() {
+        if (fbUnsub) fbUnsub();
+        fbUnsub = null;
+        COL = null;
+        ready = false;
+        synced = new Map();
+        dirty = false;
+      }
+      function attachSync(db, user) {
+        // sổ trên máy thuộc người khác thì không đẩy lên tài khoản này
+        const KU = KEY + "_uid";
+        let prev = null;
         try {
-          if (typeof claude === "undefined" || !claude.use) {
-            setStat("local");
-            return;
+          prev = localStorage.getItem(KU);
+          if (prev && prev !== user.uid) {
+            st = blank();
+            localStorage.removeItem(KEY);
           }
+          localStorage.setItem(KU, user.uid);
+        } catch (x) {}
+        if (prev && prev !== user.uid) render();
+        detachSync();
+        COL = db.collection("users/" + user.uid + "/book");
+        setStat("conn");
+        const tm = setTimeout(() => {
+          if (!ready) setStat("slow");
+        }, 10000);
+        fbUnsub = COL.onSnapshot(
+          { includeMetadataChanges: true },
+          (snap) => {
+            clearTimeout(tm);
+            onSnap(snap);
+          },
+          () => {
+            clearTimeout(tm);
+            COL = null;
+            setStat("ro");
+          },
+        );
+      }
+      async function initSync() {
+        if (!FIREBASE_CONFIG) return setStat("local");
+        try {
           setStat("conn");
-          const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
-          const id = user && (await user.id());
-          if (!db || !id) {
-            setStat("local");
-            return;
-          }
-          COL = db.collection("data/users/" + id);
-          const tm = setTimeout(() => {
-            if (!ready) setStat("slow");
-          }, 10000);
-          COL.onSnapshot(
-            (s) => {
-              clearTimeout(tm);
-              onSnap(s);
-            },
-            () => {
-              clearTimeout(tm);
-              COL = null;
-              setStat("local");
-            },
-          );
+          for (const f of ["app", "auth", "firestore"])
+            await loadScript(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${f}-compat.js`);
+          firebase.initializeApp(FIREBASE_CONFIG);
+          const db = firebase.firestore();
+          try {
+            await db.enablePersistence({ synchronizeTabs: true });
+          } catch (x) {}
+          firebase.auth().onAuthStateChanged((u) => {
+            fbUser = u;
+            if (u) attachSync(db, u);
+            else {
+              detachSync();
+              setStat("out");
+            }
+            renderSet();
+          });
         } catch (e) {
           setStat("local");
         }
       }
+      async function fbSignIn() {
+        const prov = new firebase.auth.GoogleAuthProvider();
+        try {
+          await firebase.auth().signInWithPopup(prov);
+        } catch (e) {
+          if (e && e.code === "auth/popup-blocked") return firebase.auth().signInWithRedirect(prov);
+          smsg = "Không đăng nhập được: " + ((e && e.code) || "lỗi không rõ");
+          renderSet();
+        }
+      }
+      const fbSignOut = () => firebase.auth().signOut();
       /* gộp các dòng gốc từ sheet thành giao dịch cân (một lần) */
       function regroup() {
         if (st.v >= 2) return;
