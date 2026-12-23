@@ -2591,7 +2591,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         clearTimeout(ft);
         ft = setTimeout(flush, 400);
       }
-      async function flush() {
+            async function flush() {
         if (flushing || !COL || !ready) return;
         flushing = true;
         try {
@@ -2601,22 +2601,33 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               ops = [];
             for (const [k, v] of want) if (synced.get(k) !== v) ops.push([k, v]);
             for (const k of synced.keys()) if (!want.has(k)) ops.push([k, null]);
-            for (let i = 0; i < ops.length; i += 6) {
-              await Promise.all(
-                ops.slice(i, i + 6).map(async ([k, v]) => {
-                  if (v === null) {
-                    await COL.doc(k).delete();
-                    synced.delete(k);
-                  } else {
-                    await COL.doc(k).set(JSON.parse(v));
-                    synced.set(k, v);
-                  }
-                }),
-              );
+            
+            // Gửi dữ liệu hàng loạt sử dụng Batch (tối đa 500 tài liệu mỗi đợt)
+            for (let i = 0; i < ops.length; i += 500) {
+              const batch = firebase.firestore().batch();
+              const chunk = ops.slice(i, i + 500);
+              
+              for (const [k, v] of chunk) {
+                const docRef = COL.doc(k);
+                if (v === null) {
+                  batch.delete(docRef);
+                } else {
+                  batch.set(docRef, JSON.parse(v));
+                }
+              }
+              
+              await batch.commit(); // Gửi cả cụm 500 yêu cầu cùng lúc lên máy chủ
+              
+              // Cập nhật trạng thái đồng bộ cục bộ sau khi lưu thành công
+              for (const [k, v] of chunk) {
+                if (v === null) synced.delete(k);
+                else synced.set(k, v);
+              }
             }
           }
           setStat("ok");
         } catch (e) {
+          console.error("Lỗi đồng bộ:", e);
           if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) {
             COL = null;
             dirty = false;
