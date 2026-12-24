@@ -357,8 +357,19 @@
       .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
       .hd-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
       .auth-actions { display:flex; gap:7px; align-items:center; flex:0 0 auto; }
-      .auth-actions .btn { min-height:38px; padding:8px 12px; font-size:13px; }
-      #themeBtn { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--ln); background: var(--card); color: var(--tx); cursor: pointer; font-size: 13px; line-height: 1.3; }
+      .auth-actions .btn { min-height:38px; padding:8px 12px; font-size:13px; cursor:pointer; }
+      .theme-switch { display:inline-flex; cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+      .theme-switch input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+      .theme-track { position:relative; width:46px; height:24px; border-radius:999px; background:var(--card); border:1px solid var(--ln); display:flex; align-items:center; justify-content:space-between; padding:0 5px; transition:border-color .2s; }
+      .theme-switch:hover .theme-track { border-color:var(--ac); }
+      .theme-switch input:focus-visible + .theme-track { outline:2px solid var(--ac); outline-offset:2px; }
+      .theme-track svg { width:11px; height:11px; z-index:1; transition:color .2s, opacity .2s; }
+      .theme-track .sun { color:#fff; }
+      .theme-track .moon { color:var(--mu); opacity:.6; }
+      .theme-thumb { position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#f59e0b; box-shadow:0 1px 3px rgba(0,0,0,.22); transition:transform .2s, background-color .2s; }
+      .theme-switch input:checked + .theme-track .theme-thumb { transform:translateX(22px); background:var(--ac); }
+      .theme-switch input:checked + .theme-track .sun { color:var(--mu); opacity:.55; }
+      .theme-switch input:checked + .theme-track .moon { color:var(--acx); opacity:1; }
       .auth-user { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mu); font-size:12px; }
       .auth-backdrop { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.48); }
       .auth-backdrop.hide { display:none; }
@@ -392,7 +403,14 @@
             <button class="btn" id="openLogin" type="button">Đăng nhập</button>
             <button class="btn p" id="openRegister" type="button">Đăng ký</button>
           </div>
-          <button id="themeBtn" type="button" title="Chuyển giao diện Sáng / Tối">☾</button>
+          <label class="theme-switch" title="Chuyển giao diện Sáng / Tối">
+            <input type="checkbox" id="themeToggle" role="switch" aria-label="Chuyển giao diện tối" />
+            <span class="theme-track" aria-hidden="true">
+              <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+              <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+              <span class="theme-thumb"></span>
+            </span>
+          </label>
         </div>
       </div>
       <div class="mu" id="sy" style="margin: 2px 0 10px"></div>
@@ -3092,18 +3110,15 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       dmyBox($("s1"));
       dmyBox($("s2"));
 
-      /* công tắc sáng / tối */
-      const rootEl = document.documentElement;
-      const isDark = () => rootEl.dataset.theme === "dark" || (!rootEl.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-      const syncThemeBtn = () => { $("themeBtn").textContent = isDark() ? "☀ Sáng" : "☾ Tối"; };
-      try { const savedTheme = localStorage.getItem("chitieu_theme"); if (savedTheme === "dark" || savedTheme === "light") rootEl.dataset.theme = savedTheme; } catch (x) {}
-      $("themeBtn").onclick = () => {
-        const next = isDark() ? "light" : "dark";
-        rootEl.dataset.theme = next;
-        try { localStorage.setItem("chitieu_theme", next); } catch (x) {}
-        syncThemeBtn();
+      /* công tắc trượt sáng / tối */
+      const rootEl = document.documentElement, themeToggle = $("themeToggle");
+      try { const t = localStorage.getItem("chitieu_theme"); if (t === "dark" || t === "light") rootEl.dataset.theme = t; } catch (x) {}
+      const syncTheme = () => { themeToggle.checked = rootEl.dataset.theme === "dark" || (!rootEl.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches); };
+      themeToggle.onchange = () => {
+        rootEl.dataset.theme = themeToggle.checked ? "dark" : "light";
+        try { localStorage.setItem("chitieu_theme", rootEl.dataset.theme); } catch (x) {}
       };
-      syncThemeBtn();
+      syncTheme();
     </script>
   </body>
 </html>
