@@ -370,7 +370,12 @@
       .theme-switch input:checked + .theme-track .theme-thumb { transform:translateX(22px); background:var(--ac); }
       .theme-switch input:checked + .theme-track .sun { color:var(--mu); opacity:.55; }
       .theme-switch input:checked + .theme-track .moon { color:var(--acx); opacity:1; }
-      .auth-user { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mu); font-size:12px; }
+      .user-menu { position:relative; }
+      .auth-user { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--tx); font:inherit; font-size:13px; font-weight:600; background:none; border:1px solid transparent; border-radius:8px; padding:6px 8px; cursor:pointer; }
+      .auth-user:hover, .auth-user[aria-expanded="true"] { border-color:var(--ln); background:var(--card); }
+      .user-dd { position:absolute; top:calc(100% + 4px); right:0; z-index:40; min-width:150px; padding:4px; background:var(--card); border:1px solid var(--ln); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+      .user-dd button { display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-radius:7px; background:none; color:var(--tx); font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
+      .user-dd button:hover { background:var(--bg); color:var(--ac); }
       .auth-backdrop { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.48); }
       .auth-backdrop.hide { display:none; }
       .auth-box { width:min(410px,100%); background:var(--card); color:var(--tx); border:1px solid var(--ln); border-radius:16px; padding:20px; box-shadow:0 18px 55px rgba(0,0,0,.25); }
@@ -379,6 +384,7 @@
       .auth-box .btn { width:100%; margin-top:10px; }
       .auth-switch { border:0; background:none; color:var(--ac); padding:12px 0 0; font:inherit; cursor:pointer; }
       .auth-error { color:var(--neg); font-size:13px; margin-top:9px; min-height:18px; }
+      .auth-error.pos { color:var(--pos); }
       #sb { position: relative; flex: 0 0 auto; }
       .fbtn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--ac); background: none; color: var(--ac); font-size: 18px; cursor: pointer; position: relative; }
       .fbtn.on::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); }
@@ -502,6 +508,17 @@
         <button class="btn p" id="authSubmit" type="button">Đăng nhập</button>
         <button class="auth-switch" id="authToggle" type="button">Chưa có tài khoản? Đăng ký</button>
         <div class="auth-error" id="authError" role="status"></div>
+      </div>
+    </div>
+    <div class="auth-backdrop hide" id="pwModal" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+      <div class="auth-box">
+        <div class="row" style="align-items:center"><h2 id="pwTitle" style="flex:1">Đổi mật khẩu</h2><button class="x" id="closePw" type="button" aria-label="Đóng">✕</button></div>
+        <div class="mu">Nhập mật khẩu hiện tại và mật khẩu mới (ít nhất 6 ký tự).</div>
+        <input id="pwOld" type="password" autocomplete="current-password" placeholder="Mật khẩu hiện tại" />
+        <input id="pwNew" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (ít nhất 6 ký tự)" />
+        <input id="pwConfirm" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" />
+        <button class="btn p" id="pwSubmit" type="button">Lưu mật khẩu mới</button>
+        <div class="auth-error" id="pwMsg" role="status"></div>
       </div>
     </div>
     <script src="firebase-config.js"></script>
@@ -2893,8 +2910,9 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       function renderAuthActions() {
         const el = $("authActions");
         if (!el) return;
+        const name = fbUser ? authUsernameFromUser(fbUser) : "";
         el.innerHTML = fbUser
-          ? `<span class="auth-user" title="${esc(authUsernameFromUser(fbUser))}">${esc(authUsernameFromUser(fbUser))}</span><button class="btn" id="headerSignOut" type="button">Đăng xuất</button>`
+          ? `<div class="user-menu"><button class="auth-user" id="userMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="${esc(name)}">${esc(name)} ▾</button><div class="user-dd hide" id="userMenu" role="menu"><button type="button" id="openChangePw" role="menuitem">Đổi mật khẩu</button></div></div><button class="btn" id="headerSignOut" type="button">Đăng xuất</button>`
           : `<button class="btn" id="openLogin" type="button">Đăng nhập</button><button class="btn p" id="openRegister" type="button">Đăng ký</button>`;
       }
       async function claimUsername(db, username, uid) {
@@ -2971,18 +2989,87 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           error.textContent = messages[e.code] || (e.code === "app/username-taken" ? "Username đã được sử dụng." : "Không thực hiện được: " + (e.code || e.message || "lỗi không xác định"));
         } finally { btn.disabled = false; }
       }
+      let pwTimer = 0;
+      function closeUserMenu() {
+        const m = $("userMenu"), b = $("userMenuBtn");
+        if (m) m.classList.add("hide");
+        if (b) b.setAttribute("aria-expanded", "false");
+      }
+      function openPw() {
+        closeUserMenu();
+        clearTimeout(pwTimer);
+        ["pwOld", "pwNew", "pwConfirm"].forEach((id) => { $(id).value = ""; });
+        const msg = $("pwMsg");
+        msg.textContent = "";
+        msg.classList.remove("pos");
+        $("pwModal").classList.remove("hide");
+        setTimeout(() => $("pwOld").focus(), 30);
+      }
+      function closePw() {
+        clearTimeout(pwTimer);
+        ["pwOld", "pwNew", "pwConfirm"].forEach((id) => { $(id).value = ""; });
+        $("pwModal").classList.add("hide");
+      }
+      async function submitPw() {
+        const msg = $("pwMsg");
+        msg.classList.remove("pos");
+        msg.textContent = "";
+        if (!fbUser || !fbUser.email) { msg.textContent = "Bạn chưa đăng nhập."; return; }
+        const oldPw = $("pwOld").value, newPw = $("pwNew").value, cf = $("pwConfirm").value;
+        if (!oldPw) { msg.textContent = "Vui lòng nhập mật khẩu hiện tại."; return; }
+        if (newPw.length < 6) { msg.textContent = "Mật khẩu mới cần có ít nhất 6 ký tự."; return; }
+        if (newPw === oldPw) { msg.textContent = "Mật khẩu mới phải khác mật khẩu hiện tại."; return; }
+        if (newPw !== cf) { msg.textContent = "Hai mật khẩu mới không khớp."; return; }
+        const btn = $("pwSubmit");
+        btn.disabled = true;
+        try {
+          const cred = firebase.auth.EmailAuthProvider.credential(fbUser.email, oldPw);
+          await fbUser.reauthenticateWithCredential(cred);
+          await fbUser.updatePassword(newPw);
+          ["pwOld", "pwNew", "pwConfirm"].forEach((id) => { $(id).value = ""; });
+          msg.classList.add("pos");
+          msg.textContent = "Đổi mật khẩu thành công ✓";
+          pwTimer = setTimeout(closePw, 1100);
+        } catch (e) {
+          const messages = {
+            "auth/wrong-password": "Mật khẩu hiện tại không đúng.",
+            "auth/invalid-credential": "Mật khẩu hiện tại không đúng.",
+            "auth/weak-password": "Mật khẩu mới quá yếu. Hãy dùng ít nhất 6 ký tự.",
+            "auth/requires-recent-login": "Phiên đăng nhập đã cũ. Hãy đăng xuất rồi đăng nhập lại.",
+            "auth/too-many-requests": "Có quá nhiều lần thử. Hãy đợi rồi thử lại.",
+            "auth/network-request-failed": "Không có kết nối mạng. Hãy thử lại.",
+          };
+          msg.textContent = messages[e.code] || "Không đổi được mật khẩu: " + (e.code || e.message || "lỗi không xác định");
+        } finally { btn.disabled = false; }
+      }
       document.addEventListener("click", (e) => {
         const t = e.target;
+        if (t.id === "userMenuBtn") {
+          const m = $("userMenu"), open = m && m.classList.contains("hide");
+          if (m) m.classList.toggle("hide", !open);
+          t.setAttribute("aria-expanded", String(!!open));
+          return;
+        }
+        if (t.id === "openChangePw") return openPw();
+        if (!t.closest || !t.closest(".user-menu")) closeUserMenu();
         if (t.id === "openLogin") openAuth("login");
         if (t.id === "openRegister") openAuth("register");
         if (t.id === "closeAuth" || t.id === "authModal") closeAuth();
+        if (t.id === "closePw" || t.id === "pwModal") closePw();
         if (t.id === "authToggle") { authMode = authMode === "login" ? "register" : "login"; $("authError").textContent = ""; renderAuthModal(); }
         if (t.id === "authSubmit") submitAuth();
+        if (t.id === "pwSubmit") submitPw();
         if (t.id === "headerSignOut") fbSignOut();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { closeUserMenu(); closePw(); }
       });
       $("authUsername").addEventListener("keydown", e => { if (e.key === "Enter") $("authPassword").focus(); });
       $("authPassword").addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); });
       $("authConfirm").addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); });
+      $("pwOld").addEventListener("keydown", e => { if (e.key === "Enter") $("pwNew").focus(); });
+      $("pwNew").addEventListener("keydown", e => { if (e.key === "Enter") $("pwConfirm").focus(); });
+      $("pwConfirm").addEventListener("keydown", e => { if (e.key === "Enter") submitPw(); });
       const fbSignOut = () => firebase.auth().signOut();
       /* gộp các dòng gốc từ sheet thành giao dịch cân (một lần) */
       function regroup() {
