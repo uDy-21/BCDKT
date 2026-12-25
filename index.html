@@ -427,12 +427,17 @@
       .seg-tabs button + button { border-left:1px solid var(--ln); }
       .seg-tabs button.on { background:var(--ac); color:var(--acx); }
       .stat-range { display:inline-flex; align-items:center; gap:5px; flex:0 1 auto; }
-      .stat-range .dw { flex:0 0 132px; }
+      .stat-range .dw { flex:0 0 128px; }
       .stat-range input[type="date"] { height:38px; padding:0 8px; font-size:13px; background:var(--card); border-radius:10px; }
       .stat-range .dl { left:9px; font-size:13px; font-variant-numeric:tabular-nums; }
       .stat-range .stat-sep { color:var(--mu); font-size:13px; user-select:none; }
-      .stat-range .stat-go { min-height:38px; width:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; flex:0 0 38px; }
-      @media (max-width:640px) { .stat-range { width:100%; } .stat-range .dw { flex:1 1 0; } }
+      .stat-range .stat-go { min-height:38px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; white-space:nowrap; }
+      .stat-range .stat-dl { min-height:38px; width:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:0 0 38px; }
+      .stat-range .stat-dl svg { display:block; }
+      .stat-msg { font-size:12.5px; color:var(--mu); margin:-4px 0 8px; }
+      .stat-msg.err { color:var(--neg); }
+      .stat-msg.ok { color:var(--pos); }
+      @media (max-width:640px) { .stat-range { width:100%; flex-wrap:wrap; } .stat-range .dw { flex:1 1 120px; } .stat-range .stat-go { flex:1 1 auto; } }
       .stat-grid { display:grid; grid-template-columns:1fr; gap:0 14px; }
       @media (min-width:820px) { .stat-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } }
       .st-tbl { font-size:13.5px; }
@@ -2379,10 +2384,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           `<div class="gt" style="margin-top:12px">Thêm mục</div><input id="rk" placeholder="Từ khóa, cách nhau dấu phẩy (vd: ca phe, tra sua)"><div class="row" style="margin-top:8px"><input id="rm" placeholder="Tên mục (vd: Cafe)"><select id="rf">${st.acc.E.filter((a) => !gone(a)).map((a) => `<option>${a}</option>`).join("")}</select></div>
             <button class="btn p" id="rb" style="margin-top:8px;width:100%">Thêm mục</button></div>
  ${preCard()}
- <div class="card"><div class="sec"><span>Kỳ báo cáo &amp; xuất file (.xlsx)</span></div>
- <label class="mu" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">Ngày bắt đầu kỳ (chu kỳ lương)<select id="pday" style="flex:0 0 110px;padding:8px 10px">${Array.from({length:28},(_,i)=>i+1).map(n=>`<option value="${n}"${n===cycleDay()?" selected":""}>Ngày ${n}</option>`).join("")}</select></label>
- <div class="row"><label class="mu">Từ ngày<input type="date" id="x1" value="${xf || periodOf("month", curAnchorYm(), cycleDay()).from}"></label><label class="mu">Đến ngày<input type="date" id="x2" value="${xt || today()}"></label></div>
- <button class="btn p" id="xb" style="width:100%;margin-top:8px">Xuất file</button></div>
  <div class="card"><div class="sec"><span>Dữ liệu</span></div>
  <div class="row"><button class="btn" id="bx">Xuất sao lưu (.json)</button><button class="btn" id="bi">Nhập sao lưu</button></div>
  <button type="button" class="btn hold" id="rs" style="margin-top:8px;width:100%"><span>Nhấn giữ để xóa toàn bộ dữ liệu sổ</span></button></div>` +
@@ -2423,7 +2424,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           ed = null;
           return renderSet();
         }
-        if (t.id === "xb") return void exportXlsx();
         if (A) {
           if (leftIn(A)) {
             arm = "";
@@ -2620,12 +2620,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       $("set").addEventListener("contextmenu", (e) => {
         if (e.target.closest("#rs")) e.preventDefault();
       });
-      let xf = "",
-        xt = "";
-      $("set").addEventListener("input", (e) => {
-        if (e.target.id === "x1") xf = e.target.value;
-        if (e.target.id === "x2") xt = e.target.value;
-      });
       const dmy = (d) => d.split("-").reverse().join("/");
       function loadXlsx() {
         if (window.ExcelJS) return Promise.resolve();
@@ -2762,9 +2756,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           pctDiff = (a, b) => (b ? (a - b) / b : null);
         let rr = 1;
         rtitle(rr++, `BÁO CÁO THU CHI từ ${dmy(from)} đến ${dmy(to)} (nghìn đồng)`);
-        if (cycleDay() > 1) {
-          rmerge(rr++, 1, 5, `Chu kỳ báo cáo đặt từ ngày ${cycleDay()} hàng tháng · Số ngày kỳ này: ${days}`, { h: "left" });
-        }
         // 1. Tổng quan & so sánh cùng số ngày kỳ trước
         ["Chỉ tiêu", `Kỳ này (${days} ngày)`, `Cùng số ngày kỳ trước`, "Chênh lệch", "Tỷ lệ"].forEach((t, i) =>
           rcell(rr, i + 1, t, { b: 1, bg: SUB, h: i ? "right" : "left" }),
@@ -2861,24 +2852,25 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         }
         return wb;
       }
-      async function exportXlsx() {
-        const from = $("x1").value,
-          to = $("x2").value;
-        if (!from || !to || from > to) smsg = "Chọn lại ngày: “Từ ngày” phải trước “Đến ngày”.";
-        else
-          try {
-            await loadXlsx();
-            const buf = await buildBook(from, to).xlsx.writeBuffer();
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([buf]));
-            a.download = `so-chi-tieu_${from}_${to}.xlsx`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-            smsg = "Đã xuất file ✓";
-          } catch (x) {
-            smsg = "Không xuất được. Kiểm tra mạng rồi thử lại.";
-          }
-        renderSet();
+      async function exportXlsx(from, to) {
+        const btn = $("stxl");
+        if (!from || !to) return;
+        if (from > to) [from, to] = [to, from];
+        if (btn) btn.disabled = true;
+        try {
+          await loadXlsx();
+          const buf = await buildBook(from, to).xlsx.writeBuffer();
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([buf]));
+          a.download = `so-chi-tieu_${from}_${to}.xlsx`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          showStatMsg(`Đã xuất file Excel (${dmy(from)} → ${dmy(to)}) ✓`, "ok");
+        } catch (x) {
+          showStatMsg("Không xuất được file Excel. Kiểm tra mạng rồi thử lại.", "err");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       }
       /* sổ cũ có “Tiền mặt ban đầu”: gộp vào Lương (cùng là quỹ, tổng không đổi nên sổ vẫn cân) */
       function mergeLegacy() {
@@ -2897,12 +2889,28 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         if (st.hid) delete st.hid[old];
         return true;
       }
-      /* ---------- thống kê theo kỳ (Tháng / Quý / Năm + chu kỳ lương) ---------- */
-      const cycleDay = () => {
-        const n = Math.round(+st.pday || 1);
-        return n >= 1 && n <= 28 ? n : 1;
-      };
-      let statMode = "month", statFrom = "", statTo = "";
+      /* ---------- thống kê theo kỳ (Tháng / Quý / Năm / Khoảng ngày) ---------- */
+      let statMode = "month", statFrom = "", statTo = "", statMsg = "", statMsgCls = "", statMsgT = 0;
+      function showStatMsg(msg, cls) {
+        statMsg = msg;
+        statMsgCls = cls || "";
+        clearTimeout(statMsgT);
+        let el = $("stmsg");
+        if (!el && $("stat") && $("stat").firstElementChild) {
+          el = document.createElement("div");
+          el.id = "stmsg";
+          $("stat").firstElementChild.after(el);
+        }
+        if (el) {
+          el.className = "stat-msg" + (statMsgCls ? " " + statMsgCls : "");
+          el.textContent = statMsg;
+        }
+        statMsgT = setTimeout(() => {
+          statMsg = statMsgCls = "";
+          const cur = $("stmsg");
+          if (cur) cur.remove();
+        }, 3200);
+      }
       function shiftYm(ym, n) {
         let [y, m] = ym.split("-").map(Number);
         m += n;
@@ -2910,23 +2918,15 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         while (m < 1) { m += 12; y--; }
         return y + "-" + pad(m);
       }
-      function curAnchorYm() {
-        const t = today(), pd = cycleDay(), ym = t.slice(0, 7);
-        return pd > 1 && +t.slice(8, 10) >= pd ? shiftYm(ym, 1) : ym;
-      }
+      const curAnchorYm = () => today().slice(0, 7);
       let statYm = curAnchorYm();
       const daysBetween = (a, b) => Math.max(1, Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000) + 1);
-      function periodOf(mode, anchorYm, pd) {
+      function periodOf(mode, anchorYm) {
         const [y, m] = anchorYm.split("-").map(Number);
-        const p = pd || cycleDay();
         const monthSpan = (ym) => {
           const [yy, mm] = ym.split("-").map(Number);
-          if (p <= 1) {
-            const last = new Date(yy, mm, 0).getDate();
-            return { from: `${ym}-01`, to: `${ym}-${pad(last)}` };
-          }
-          const prv = shiftYm(ym, -1);
-          return { from: `${prv}-${pad(p)}`, to: `${ym}-${pad(p - 1)}` };
+          const last = new Date(yy, mm, 0).getDate();
+          return { from: `${ym}-01`, to: `${ym}-${pad(last)}` };
         };
         if (mode === "quarter") {
           const q = Math.floor((m - 1) / 3) + 1;
@@ -2935,11 +2935,10 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           return { from: s.from, to: e.to, label: `Quý ${q}/${y}`, sub: `${dmy(s.from)} → ${dmy(e.to)}` };
         }
         if (mode === "year") {
-          const s = monthSpan(`${y}-01`), e = monthSpan(`${y}-12`);
-          return { from: s.from, to: e.to, label: `Năm ${y}`, sub: p <= 1 ? "" : `${dmy(s.from)} → ${dmy(e.to)}` };
+          return { from: `${y}-01-01`, to: `${y}-12-31`, label: `Năm ${y}`, sub: "" };
         }
         const sp = monthSpan(anchorYm);
-        return { from: sp.from, to: sp.to, label: `Tháng ${m}/${y}`, sub: p <= 1 ? "" : `${dmy(sp.from)} → ${dmy(sp.to)}` };
+        return { from: sp.from, to: sp.to, label: `Tháng ${m}/${y}`, sub: "" };
       }
       function rangeStats(from, to) {
         let inc = 0, incMain = 0, incOther = 0, out = 0, count = 0;
@@ -2986,7 +2985,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       function renderStat() {
         const box = $("stat");
         if (!box) return;
-        const pd = cycleDay();
         const tdy = today();
         const isCustom = statMode === "custom" && statFrom && statTo;
         let curP, prevP, inProgress, elapsed, prevCmpTo, prevDays, cmpLbl, cmpTitle;
@@ -3013,8 +3011,8 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           cmpTitle = `So sánh với ${prevP.label}${span > 1 ? ` (${dmy(pFrom)} → ${dmy(pTo)})` : ""}`;
         } else {
           const stepUnit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
-          curP = periodOf(statMode, statYm, pd);
-          prevP = periodOf(statMode, shiftYm(statYm, -stepUnit), pd);
+          curP = periodOf(statMode, statYm);
+          prevP = periodOf(statMode, shiftYm(statYm, -stepUnit));
           inProgress = tdy >= curP.from && tdy <= curP.to;
           elapsed = inProgress ? daysBetween(curP.from, tdy) : daysBetween(curP.from, curP.to);
           prevCmpTo = inProgress
@@ -3052,9 +3050,11 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               <input type="date" id="stf" value="${curP.from}" aria-label="Từ ngày" title="Từ ngày" />
               <span class="stat-sep">–</span>
               <input type="date" id="stt" value="${curP.to}" aria-label="Đến ngày" title="Đến ngày" />
-              <button type="button" class="btn stat-go${isCustom ? " p" : ""}" id="stgo" title="Xem báo cáo khoảng ngày đã chọn" aria-label="Xem báo cáo khoảng ngày đã chọn">→</button>
+              <button type="button" class="btn stat-go${isCustom ? " p" : ""}" id="stgo" title="Xem báo cáo khoảng ngày đã chọn">Báo cáo</button>
+              <button type="button" class="btn stat-dl" id="stxl" title="Tải file Excel (.xlsx) theo khoảng ngày này" aria-label="Tải file Excel (.xlsx)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
             </div>
           </div>
+          ${statMsg ? `<div id="stmsg" class="stat-msg${statMsgCls ? " " + statMsgCls : ""}">${esc(statMsg)}</div>` : ""}
           <div class="kpis">
             <div class="kpi"><div class="mu">Tổng thu</div><div class="kv pos">${sg(cur.inc)}</div><div class="mu">${incSub ? incSub + "<br>" : ""}${diffTag(cur.inc, prev.inc, false, cmpLbl)}</div></div>
             <div class="kpi"><div class="mu">Tổng chi</div><div class="kv neg">${fmt(cur.out)}</div><div class="mu">${diffTag(cur.out, prev.out, true, cmpLbl)}</div></div>
@@ -3113,21 +3113,30 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           dmyBox($("stt"));
         }
       }
-      function applyStatRange() {
+      function readStatRange() {
         let f = ($("stf") && $("stf").value) || "";
         let t = ($("stt") && $("stt").value) || "";
         if (!f && !t) f = t = today();
         else if (f && !t) t = f;
         else if (!f && t) f = t;
         if (f > t) [f, t] = [t, f];
-        statFrom = f;
-        statTo = t;
+        return { from: f, to: t };
+      }
+      function applyStatRange() {
+        const { from, to } = readStatRange();
+        statFrom = from;
+        statTo = to;
         statMode = "custom";
         renderStat();
       }
       $("stat").onclick = (e) => {
         if (e.target.closest("#stgo")) {
           applyStatRange();
+          return;
+        }
+        if (e.target.closest("#stxl")) {
+          const { from, to } = readStatRange();
+          void exportXlsx(from, to);
           return;
         }
         const md = e.target.closest("[data-mode]");
@@ -3160,7 +3169,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         if (cat) {
           const p = statMode === "custom" && statFrom && statTo
             ? { from: statFrom, to: statTo }
-            : periodOf(statMode, statYm, cycleDay());
+            : periodOf(statMode, statYm);
           $("s1").value = p.from;
           $("s2").value = p.to;
           $("sq").value = cat.dataset.cat;
@@ -3175,16 +3184,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           e.preventDefault();
           applyStatRange();
         }
-      });
-      $("set").addEventListener("change", (e) => {
-        if (e.target.id !== "pday") return;
-        const n = Math.min(28, Math.max(1, Math.round(+e.target.value || 1)));
-        st.pday = n;
-        statYm = curAnchorYm();
-        xf = ""; xt = "";
-        save();
-        renderSet();
-        if ($("stat") && !$("stat").classList.contains("hide")) renderStat();
       });
       function render() {
         if (mergeLegacy()) save();
@@ -3247,7 +3246,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           hid: st.hid || {},
           an: st.an || {},
           rn: st.rn || {},
-          pday: cycleDay(),
         };
       }
       function noteYearDocs() {
@@ -3398,7 +3396,6 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           hid: c.hid || {},
           an: c.an || {},
           rn: c.rn || {},
-          pday: c.pday || 1,
           v: c.v || 2,
           n: 1,
         };
