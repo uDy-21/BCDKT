@@ -76,7 +76,7 @@
         display: flex;
         gap: 6px;
         margin-bottom: 12px;
-        max-width: 420px;
+        max-width: 480px;
       }
       .tabs button {
         flex: 1;
@@ -388,11 +388,40 @@
       #sb { position: relative; flex: 0 0 auto; }
       .fbtn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--ac); background: none; color: var(--ac); font-size: 18px; cursor: pointer; position: relative; }
       .fbtn.on::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); }
-      .pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(440px, calc(100vw - 24px)); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 14px; border: 1px solid var(--bd, #333); border-radius: 14px; background: var(--card); color: var(--tx); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+      .pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(440px, calc(100vw - 24px)); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 14px; border: 1px solid var(--ln); border-radius: 14px; background: var(--card); color: var(--tx); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
       .pop.hide { display: none; }
       .pop a { color: var(--ac); }
-      .srow { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--bd, #333); padding: 8px 0; font: inherit; color: inherit; cursor: pointer; }
+      .srow { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--ln); padding: 8px 0; font: inherit; color: inherit; cursor: pointer; }
       .srow .mu { display: block; font-size: 12px; }
+      .ac-box { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+      .ac-box.hide { display:none; }
+      .ac-chip { padding:4px 9px; border-radius:99px; border:1px dashed var(--ac); background:var(--card); color:var(--tx); font:inherit; font-size:12.5px; cursor:pointer; }
+      .ac-chip small { color:var(--mu); margin-left:4px; font-size:11px; }
+      .ac-chip:hover { background:var(--bg); }
+      .ex-lbl { font-size:12px; color:var(--mu); align-self:center; white-space:nowrap; }
+      .chip { cursor:pointer; }
+      #stat .kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+      @media (max-width:600px) { #stat .kpis { grid-template-columns:1fr; gap:8px; } }
+      .kpi { background:var(--card); border:1px solid var(--ln); border-radius:12px; padding:12px; }
+      .kpi .kv { font-size:21px; font-weight:700; font-variant-numeric:tabular-nums; margin:2px 0; }
+      .bar-row { margin:9px 0; cursor:pointer; }
+      .bar-row.noclick { cursor:default; }
+      .bar-hd { display:flex; justify-content:space-between; gap:8px; font-size:13.5px; align-items:baseline; }
+      .bar-hd .bv { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+      .bar-tr { height:7px; border-radius:99px; background:var(--bg); overflow:hidden; margin-top:4px; border:1px solid var(--ln); }
+      .bar-fl { height:100%; border-radius:99px; transition:width .25s ease; }
+      .bar-fl.ex { background:var(--neg); }
+      .bar-fl.in { background:var(--pos); }
+      .bar-fl.ac { background:var(--ac); }
+      .bar-fl.mu { background:var(--mu); opacity:.55; }
+      .stat-nav { display:flex; align-items:center; gap:8px; margin-bottom:12px; max-width:420px; }
+      .stat-nav .sm-t { flex:1; text-align:center; font-weight:700; font-size:15.5px; }
+      .stat-nav .btn { min-height:40px; padding:0 12px; }
+      .stat-grid { display:grid; grid-template-columns:1fr; gap:0 14px; }
+      @media (min-width:820px) { .stat-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } }
+      .st-tbl { font-size:13.5px; }
+      .st-tbl th { text-align:left; font-weight:600; color:var(--mu); font-size:12px; padding:0 0 5px; }
+      .st-tbl th:not(:first-child), .st-tbl td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; padding-left:8px; }
     </style>
   </head>
   <body>
@@ -421,7 +450,7 @@
       </div>
       <div class="mu" id="sy" style="margin: 2px 0 10px"></div>
       <div class="tabs">
-        <button data-t="in" class="on">Sổ</button><button data-t="set">Cài đặt</button>
+        <button data-t="in" class="on">Sổ</button><button data-t="stat">Thống kê</button><button data-t="set">Cài đặt</button>
         <div id="sb">
           <button type="button" class="fbtn" id="sf0" aria-label="Tìm giao dịch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
           <div id="sf" class="pop hide">
@@ -455,6 +484,7 @@
                   enterkeyhint="done"
                 />
               </div>
+              <div class="ac-box hide" id="ac"></div>
               <div class="row" style="margin-top: 8px">
                 <button class="btn xs" id="dp" type="button">‹</button
                 ><input id="dt" type="date" /><button class="btn xs" id="dn" type="button">›</button
@@ -496,6 +526,7 @@
         </div>
       </div>
 
+      <div id="stat" class="hide"></div>
       <div id="set" class="hide"></div>
     </div>
     <div class="auth-backdrop hide" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
@@ -632,9 +663,9 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         }
         if (typeof paintSy === "function") paintSy();
       }
-      function save() {
+      function save(delay) {
         lsSave();
-        schedule();
+        schedule(delay);
       }
       const nid = () => Math.max(Date.now(), st.e.reduce((m, x) => Math.max(m, x.id), 0) + 1);
       const ALL = () => [...st.acc.A, ...st.acc.L, ...st.acc.E];
@@ -663,7 +694,47 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       }
 
       /* ---------- parser ---------- */
-      function numTok(t, n) {
+      // tính nhanh biểu thức số học an toàn (không dùng eval), hỗ trợ k/tr/m/đ
+      function evalExpr(t, next) {
+        if (/^[+\-−]/.test(t)) return null;
+        const rawT = t.replace(/−/g, "-").replace(/×/g, "*").replace(/(\d)x(?=\d)/g, "$1*");
+        if (!/[+\-*\/]/.test(rawT)) return null;
+        const parts = rawT.split(/([+\-*\/])/);
+        if (parts.length < 3 || parts.length % 2 === 0) return null;
+        const vals = [], ops = [];
+        let lastSkip = 0;
+        for (let i = 0; i < parts.length; i++) {
+          if (i % 2 === 0) {
+            if (!parts[i]) return null;
+            const isLast = i === parts.length - 1;
+            const r = numTok(parts[i], isLast ? next : undefined, true);
+            if (!r) return null;
+            vals.push(r.v);
+            if (isLast) lastSkip = r.s;
+          } else ops.push(parts[i]);
+        }
+        // nhân chia trước, cộng trừ sau
+        const v2 = [vals[0]], o2 = [];
+        for (let i = 0; i < ops.length; i++) {
+          const op = ops[i], n = vals[i + 1];
+          if (op === "*" || op === "/") {
+            if (op === "/" && n === 0) return null;
+            v2[v2.length - 1] = op === "*" ? v2[v2.length - 1] * n : v2[v2.length - 1] / n;
+          } else {
+            o2.push(op);
+            v2.push(n);
+          }
+        }
+        let acc = v2[0];
+        for (let i = 0; i < o2.length; i++) acc = o2[i] === "+" ? acc + v2[i + 1] : acc - v2[i + 1];
+        if (!isFinite(acc) || acc <= 0) return null;
+        return { v: Math.round(acc * 100) / 100, s: lastSkip, expr: t };
+      }
+      function numTok(t, n, plain) {
+        if (!plain) {
+          const ex = evalExpr(t, n);
+          if (ex) return ex;
+        }
         let m = t.match(/^(\d+)(tr|trieu|m)(\d+)$/);
         if (m) return { v: Math.round((+m[1] + parseFloat("0." + m[3])) * 100000) / 100, s: 0 };
         m = t.match(/^(\d+(?:[.,]\d+)*)(k|nghin|ngan|tr|trieu|m|d|dong|vnd)?$/);
@@ -792,9 +863,17 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       }
       function parseRaw(text) {
         if (!text.trim()) return { err: "Bạn chưa gõ gì." };
-        if ((text.match(/(^|[\s:,;])[+\-−]\s*\d/g) || []).length >= 2) return raw(text);
-        const tk = text
-            .trim()
+        if (/[,;:]/.test(text) && (text.match(/(^|[\s:,;])[+\-−]\s*\d/g) || []).length >= 2) return raw(text);
+        // gộp phép tính có khoảng trắng giữa hai số: "35 + 15" → "35+15"
+        const numPat = "\\d+(?:[.,]\\d+)*(?:k|nghin|ngan|tr|trieu|m|d|dong|vnd)?(?:\\d+)?";
+        const exprRe = new RegExp(`(${numPat})\\s*([+\\-−*×x\\/])\\s*(${numPat})`, "gi");
+        let compact = text.trim();
+        for (let i = 0; i < 4; i++) {
+          const next = compact.replace(exprRe, "$1$2$3");
+          if (next === compact) break;
+          compact = next;
+        }
+        const tk = compact
             .replace(/[,;]\s+/g, " ")
             .replace(/\s(?:\+|va|và)\s/gi, " ")
             .split(/\s+/),
@@ -804,14 +883,14 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         for (let i = 0; i < tk.length; i++) {
           const r = numTok(nt[i], nt[i + 1]);
           if (r) {
-            nums.push({ i, v: r.v, j: i + r.s });
+            nums.push({ i, v: r.v, j: i + r.s, expr: r.expr });
             if (r.s) i++;
           }
         }
         const dead = ALL().find((a) => gone(a) && ` ${nt.join(" ")} `.includes(` ${norm(a)} `));
         if (dead) return { err: `“${dead}” đã xóa. Khôi phục trong Cài đặt nếu muốn ghi vào nó.` };
         if (!nums.length)
-          return { err: "Chưa thấy số tiền. Thử: “ăn 46”, “xăng 50”, “1tr5” = 1.500." };
+          return { err: "Chưa thấy số tiền. Thử: “ăn 46”, “ăn 35+15”, “1tr5” = 1.500." };
         let kind = null,
           exp = null;
         // chế độ bảo vệ: chữ nằm trong tên tài khoản nhiều chữ không được dùng làm cụm lệnh
@@ -1400,21 +1479,100 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       }
 
       /* ---------- ui ---------- */
-      // lệnh mẫu dựng từ tài khoản thật của sổ, không gắn với tên riêng nào
+      // lệnh hay dùng gần đây từ lịch sử giao dịch (fallback sang mẫu nếu sổ mới)
       function renderEx() {
+        const freq = new Map();
+        const recent = [...st.e].sort((a, b) => b.id - a.id);
+        for (let i = 0; i < recent.length; i++) {
+          const q = (recent[i].q || "").trim();
+          if (!q || q.length > 60) continue;
+          const k = norm(q).replace(/\s+/g, " ");
+          const cur = freq.get(k);
+          if (cur) cur.c++;
+          else freq.set(k, { q, c: 1, r: i });
+        }
+        const top = [...freq.values()]
+          .sort((a, b) => b.c - a.c || a.r - b.r)
+          .slice(0, 6)
+          .map((o) => o.q);
+        if (top.length) {
+          $("ex").innerHTML =
+            `<span class="ex-lbl">Gần đây:</span>` +
+            top.map((t) => `<button class="chip" type="button" data-rec="1">${esc(t)}</button>`).join("");
+          return;
+        }
         const a = LIVE().filter((x) => st.acc.A.includes(x) && x !== D("Nợ phải thu")),
           x = a[0] || "tiền mặt",
-          ex = [`ăn 50 ${x}`, `xăng 50 ${x}`, `lương 5tr ${x}`];
+          ex = [`ăn 50 ${x}`, `ăn 35+15 ${x}`, `lương 5tr ${x}`];
         if (a[1]) ex.push(`chuyển 100 ${x} sang ${a[1]}`);
         if (LIVE().includes(D("Quỹ ăn"))) ex.push(`nhận 100 ${x} quỹ ăn`);
-        $("ex").innerHTML = ex.map((t) => `<button class="chip" type="button">${esc(t)}</button>`).join("");
+        $("ex").innerHTML =
+          `<span class="ex-lbl">Mẫu:</span>` +
+          ex.map((t) => `<button class="chip" type="button">${esc(t)}</button>`).join("");
       }
       $("ex").onclick = (e) => {
-        if (e.target.classList.contains("chip")) {
-          $("q").value = e.target.textContent;
-          run(true);
-        }
+        if (!e.target.classList.contains("chip")) return;
+        $("q").value = e.target.textContent;
+        acHide();
+        run(true);
+        $("q").focus();
       };
+      /* gợi ý tên tài khoản / quỹ khi đang gõ lệnh */
+      const acEl = $("ac");
+      let acList = [];
+      const acHide = () => { acList = []; acEl.classList.add("hide"); acEl.innerHTML = ""; };
+      function acGroup(a) {
+        return st.acc.A.includes(a) ? "Tài sản" : isL(a) ? "Nợ" : "Quỹ";
+      }
+      function renderAc() {
+        const val = $("q").value, pos = $("q").selectionStart;
+        if (document.activeElement !== $("q") || !val.trim() || (pos !== null && pos !== val.length)) return acHide();
+        const toks = val.trimStart().split(/\s+/);
+        const endsSpace = /\s$/.test(val);
+        if (endsSpace) return acHide();
+        const maxTake = Math.min(3, toks.length);
+        const hits = [], seen = new Set();
+        const live = LIVE();
+        for (let k = maxTake; k >= 1; k--) {
+          const tail = toks.slice(-k).join(" ");
+          const qn = norm(tail).replace(/^[+\-−]+/, "");
+          if (!qn || /^[\d.,+\-−*×\/]+$/.test(qn)) continue;
+          for (const a of live) {
+            if (seen.has(a)) continue;
+            const an = norm(a);
+            if (an === qn) continue;
+            if (an.startsWith(qn) || (qn.length >= 2 && an.includes(qn))) {
+              seen.add(a);
+              hits.push({ label: a, tail, g: acGroup(a) });
+              if (hits.length >= 6) break;
+            }
+          }
+          if (hits.length >= 6) break;
+        }
+        if (!hits.length) return acHide();
+        acList = hits;
+        acEl.innerHTML = hits
+          .map((h, i) => `<button type="button" class="ac-chip" data-aci="${i}">${esc(h.label)}<small>${h.g}</small></button>`)
+          .join("");
+        acEl.classList.remove("hide");
+      }
+      function applyAc(i) {
+        const h = acList[i];
+        if (!h) return;
+        const val = $("q").value, idx = val.lastIndexOf(h.tail);
+        if (idx < 0) return;
+        const prefix = val.slice(0, idx), leadSign = (val.slice(idx).match(/^[+\-−]+/) || [""])[0];
+        $("q").value = prefix + leadSign + h.label + " ";
+        acHide();
+        $("q").focus();
+        run(true);
+      }
+      acEl.addEventListener("pointerdown", (e) => {
+        const b = e.target.closest("[data-aci]");
+        if (!b) return;
+        e.preventDefault();
+        applyAc(+b.dataset.aci);
+      });
       let balOpen = window.matchMedia && matchMedia("(min-width:820px)").matches;
       $("dt").value = today();
       $("dt").onchange = () => {
@@ -1553,15 +1711,25 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         // Enter: ghi luôn lệnh vừa xem trước (lệnh quản lý như xóa tài khoản vẫn phải bấm Thực hiện)
         if (live === false) $("ok").onclick();
       }
-      // xem trước theo từng chữ; Enter ghi luôn lệnh đang hiện
+      // xem trước theo từng chữ; Enter ghi luôn lệnh đang hiện; Tab nhận gợi ý đầu tiên
       let liveT = 0;
       $("q").oninput = () => {
+        renderAc();
         clearTimeout(liveT);
         liveT = setTimeout(() => run(true), 200);
       };
+      $("q").onblur = () => setTimeout(acHide, 150);
+      $("q").onfocus = () => renderAc();
       $("q").onkeydown = (e) => {
+        if (e.key === "Tab" && acList.length) {
+          e.preventDefault();
+          applyAc(0);
+          return;
+        }
+        if (e.key === "Escape") { acHide(); return; }
         if (e.key !== "Enter" || e.isComposing) return;
         clearTimeout(liveT);
+        acHide();
         run(false);
       };
       function add(m, l, n, q) {
@@ -1793,7 +1961,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           document
             .querySelectorAll(`[data-j="${tipA}"]`)
             .forEach((b) => b.classList.toggle("has", !!x.n));
-          save();
+          save(1500);
           return;
         }
         setNote(tipA, tipD, ta.value);
@@ -1801,7 +1969,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         document
           .querySelectorAll(`[data-i="${encodeURIComponent(tipA)}"]`)
           .forEach((b) => b.classList.toggle("has", !!noteAt(tipA, tipD)));
-        save();
+        save(1500);
       };
 
       /* manual form */
@@ -1907,7 +2075,10 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         const value = $("dayNotes").value;
         if (value.trim()) st.notes[d] = value;
         else delete st.notes[d];
-        save();
+        save(1500);
+      });
+      $("dayNotes").addEventListener("blur", () => {
+        if (dirty && COL && ready) { clearTimeout(ft); flush(); }
       });
 
       /* sửa giao dịch đã ghi: nạp vào form nhập thủ công, lưu thì thay đúng giao dịch đó */
@@ -2569,6 +2740,148 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         if (st.hid) delete st.hid[old];
         return true;
       }
+      /* ---------- thống kê theo tháng ---------- */
+      let statYm = today().slice(0, 7);
+      function shiftYm(ym, n) {
+        let [y, m] = ym.split("-").map(Number);
+        m += n;
+        while (m > 12) { m -= 12; y++; }
+        while (m < 1) { m += 12; y--; }
+        return y + "-" + pad(m);
+      }
+      function monthStats(ym) {
+        let inc = 0, out = 0, count = 0;
+        const byCat = {}, byFundOut = {}, fundFlow = {};
+        const addFlow = (a, v) => {
+          const f = fundFlow[a] || (fundFlow[a] = { inc: 0, out: 0 });
+          if (v > 0) f.inc += v;
+          else if (v < 0) f.out += -v;
+        };
+        for (const x of st.e) {
+          if (!x.d || !x.d.startsWith(ym + "-")) continue;
+          count++;
+          const h = human(x);
+          if (h.c === "in") inc += h.a;
+          else if (h.c === "ex") {
+            const amt = -h.a;
+            out += amt;
+            const c = byCat[x.m] || (byCat[x.m] = { a: 0, n: 0 });
+            c.a += amt;
+            c.n++;
+            for (const [acc, v] of x.l) {
+              if (isE(acc) && v < 0) byFundOut[acc] = (byFundOut[acc] || 0) + (-v);
+            }
+          }
+          for (const [acc, v] of x.l) {
+            if (isE(acc)) addFlow(acc, v);
+          }
+        }
+        const r2 = (v) => Math.round(v * 100) / 100;
+        return { inc: r2(inc), out: r2(out), net: r2(inc - out), count, byCat, byFundOut, fundFlow };
+      }
+      function diffTag(cur, prev, invertGood) {
+        if (!prev) return `<span class="mu">${cur ? "Tháng trước chưa có" : "—"}</span>`;
+        const pct = Math.round(((cur - prev) / prev) * 100);
+        const good = invertGood ? pct <= 0 : pct >= 0;
+        const arrow = pct > 0 ? "▲" : pct < 0 ? "▼" : "═";
+        return `<span class="${good ? "pos" : "neg"}">${arrow} ${pct > 0 ? "+" : ""}${pct}% so với tháng trước (${fmt(prev)})</span>`;
+      }
+      function renderStat() {
+        const box = $("stat");
+        if (!box) return;
+        const cur = monthStats(statYm), prevYm = shiftYm(statYm, -1), prev = monthStats(prevYm);
+        const [yy, mm] = statYm.split("-");
+        const ymLabel = `Tháng ${Number(mm)}/${yy}`;
+        const curMonth = today().slice(0, 7);
+        const daysElapsed = statYm === curMonth ? +today().slice(8, 10) : new Date(+yy, +mm, 0).getDate();
+        const avgDay = daysElapsed ? cur.out / daysElapsed : 0;
+        const cmpMax = Math.max(cur.inc, prev.inc, cur.out, prev.out, 1);
+        const cats = Object.entries(cur.byCat).sort((a, b) => b[1].a - a[1].a);
+        const funds = Object.entries(cur.byFundOut).sort((a, b) => b[1] - a[1]);
+        const flows = Object.entries(cur.fundFlow).sort((a, b) => Math.abs(b[1].inc - b[1].out) - Math.abs(a[1].inc - a[1].out));
+        const pctOf = (v, tot) => (tot > 0 ? Math.round((v / tot) * 1000) / 10 : 0);
+        box.innerHTML =
+          `<div class="stat-nav">
+            <button class="btn" type="button" data-sm="-1">‹</button>
+            <div class="sm-t">${ymLabel}</div>
+            <button class="btn" type="button" data-sm="1">›</button>
+            <button class="btn" type="button" data-sm="0">Nay</button>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><div class="mu">Tổng thu</div><div class="kv pos">${sg(cur.inc)}</div><div class="mu">${diffTag(cur.inc, prev.inc, false)}</div></div>
+            <div class="kpi"><div class="mu">Tổng chi</div><div class="kv neg">${fmt(cur.out)}</div><div class="mu">${diffTag(cur.out, prev.out, true)}</div></div>
+            <div class="kpi"><div class="mu">Chênh lệch (Thu − Chi)</div><div class="kv ${cur.net < 0 ? "neg" : "pos"}">${sg(cur.net)}</div><div class="mu">${cur.count} giao dịch · Chi TB ${fmt(avgDay)}/ngày</div></div>
+          </div>
+          <div class="stat-grid">
+            <div>
+              <div class="card">
+                <div class="sec"><span>Tỷ trọng chi theo mục</span><span class="mu">${fmt(cur.out)}</span></div>
+                ${cats.length
+                  ? cats.map(([m, o]) => {
+                      const p = pctOf(o.a, cur.out);
+                      return `<div class="bar-row" data-cat="${esc(m)}" title="Bấm để tìm giao dịch mục này">
+                        <div class="bar-hd"><span><b>${esc(m)}</b> <span class="mu">· ${o.n} lần · ${p}%</span></span><span class="bv neg">${fmt(o.a)}</span></div>
+                        <div class="bar-tr"><div class="bar-fl ex" style="width:${Math.max(2, p)}%"></div></div>
+                      </div>`;
+                    }).join("")
+                  : `<div class="mu">Chưa có khoản chi nào trong ${ymLabel.toLowerCase()}.</div>`}
+              </div>
+              <div class="card">
+                <div class="sec"><span>So sánh với tháng ${Number(prevYm.slice(5))}/${prevYm.slice(0, 4)}</span></div>
+                <div class="bar-row noclick"><div class="bar-hd"><span>Thu tháng này</span><span class="bv pos">${fmt(cur.inc)}</span></div><div class="bar-tr"><div class="bar-fl in" style="width:${cur.inc ? Math.max(2, (cur.inc / cmpMax) * 100) : 0}%"></div></div></div>
+                <div class="bar-row noclick"><div class="bar-hd"><span class="mu">Thu tháng trước</span><span class="bv mu">${fmt(prev.inc)}</span></div><div class="bar-tr"><div class="bar-fl mu" style="width:${prev.inc ? Math.max(2, (prev.inc / cmpMax) * 100) : 0}%"></div></div></div>
+                <div class="bar-row noclick" style="margin-top:14px"><div class="bar-hd"><span>Chi tháng này</span><span class="bv neg">${fmt(cur.out)}</span></div><div class="bar-tr"><div class="bar-fl ex" style="width:${cur.out ? Math.max(2, (cur.out / cmpMax) * 100) : 0}%"></div></div></div>
+                <div class="bar-row noclick"><div class="bar-hd"><span class="mu">Chi tháng trước</span><span class="bv mu">${fmt(prev.out)}</span></div><div class="bar-tr"><div class="bar-fl mu" style="width:${prev.out ? Math.max(2, (prev.out / cmpMax) * 100) : 0}%"></div></div></div>
+              </div>
+            </div>
+            <div>
+              <div class="card">
+                <div class="sec"><span>Chi tiêu theo quỹ</span><span class="mu">${fmt(cur.out)}</span></div>
+                ${funds.length
+                  ? funds.map(([a, v]) => {
+                      const p = pctOf(v, cur.out);
+                      return `<div class="bar-row" data-cat="${esc(a)}" title="Bấm để tìm giao dịch quỹ này">
+                        <div class="bar-hd"><span><b>${esc(a)}</b> <span class="mu">· ${p}%</span></span><span class="bv">${fmt(v)}</span></div>
+                        <div class="bar-tr"><div class="bar-fl ac" style="width:${Math.max(2, p)}%"></div></div>
+                      </div>`;
+                    }).join("")
+                  : `<div class="mu">Chưa có biến động chi ở quỹ nào trong tháng này.</div>`}
+              </div>
+              <div class="card">
+                <div class="sec"><span>Biến động các quỹ (Thu / Chi / Ròng)</span></div>
+                ${flows.length
+                  ? `<table class="st-tbl"><thead><tr><th>Quỹ</th><th>Tăng</th><th>Giảm</th><th>Ròng</th></tr></thead><tbody>` +
+                    flows.map(([a, f]) => {
+                      const net = Math.round((f.inc - f.out) * 100) / 100;
+                      return `<tr><td>${esc(a)}</td><td class="pos">${f.inc ? "+" + fmt(f.inc) : "—"}</td><td class="neg">${f.out ? "−" + fmt(f.out) : "—"}</td><td class="${net < 0 ? "neg" : net > 0 ? "pos" : "mu"}">${sg(net)}</td></tr>`;
+                    }).join("") +
+                    `</tbody></table>`
+                  : `<div class="mu">Chưa có giao dịch ảnh hưởng đến quỹ trong tháng này.</div>`}
+              </div>
+            </div>
+          </div>`;
+      }
+      $("stat").onclick = (e) => {
+        const nav = e.target.closest("[data-sm]");
+        if (nav) {
+          const step = +nav.dataset.sm;
+          statYm = step === 0 ? today().slice(0, 7) : shiftYm(statYm, step);
+          renderStat();
+          return;
+        }
+        const cat = e.target.closest("[data-cat]");
+        if (cat) {
+          const [y, m] = statYm.split("-").map(Number);
+          const lastD = new Date(y, m, 0).getDate();
+          $("s1").value = `${statYm}-01`;
+          $("s2").value = `${statYm}-${pad(lastD)}`;
+          $("sq").value = cat.dataset.cat;
+          $("sa1").value = $("sa2").value = "";
+          showP(true);
+          runSearch();
+          scrollTo({ top: 0, behavior: "smooth" });
+        }
+      };
       function render() {
         if (mergeLegacy()) save();
         renderBal();
@@ -2579,6 +2892,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         renderPre();
         renderNotes();
         renderEx();
+        if ($("stat") && !$("stat").classList.contains("hide")) renderStat();
       }
       document.querySelector(".tabs").onclick = (e) => {
         const t = e.target.dataset.t;
@@ -2586,7 +2900,8 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         document
           .querySelectorAll(".tabs button")
           .forEach((b) => b.classList.toggle("on", b === e.target));
-        ["in", "set"].forEach((i) => $(i).classList.toggle("hide", i !== t));
+        ["in", "stat", "set"].forEach((i) => $(i).classList.toggle("hide", i !== t));
+        if (t === "stat") renderStat();
       };
       /* ---------- đồng bộ: mỗi người một sổ riêng ---------- */
       function syncText() {
@@ -2624,16 +2939,28 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           off: st.off || {},
           al: st.al,
           rules: st.rules,
-          notes: st.notes || {},
           pre: st.pre || [],
           hid: st.hid || {},
           an: st.an || {},
           rn: st.rn || {},
         };
       }
+      function noteYearDocs() {
+        const byYear = {};
+        for (const [d, text] of Object.entries(st.notes || {})) {
+          if (!text || !String(text).trim()) continue;
+          const y = /^\d{4}/.test(d) ? d.slice(0, 4) : "0000";
+          (byYear[y] = byYear[y] || {})[d] = text;
+        }
+        return byYear;
+      }
       function desired() {
         const m = new Map();
         m.set("cfg", JSON.stringify(cfgBody()));
+        const byYear = noteYearDocs();
+        for (const [y, notes] of Object.entries(byYear)) {
+          m.set("n" + y, JSON.stringify({ y, notes }));
+        }
         st.e.forEach((x) =>
           m.set(
             "e" + x.id,
@@ -2660,11 +2987,11 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         st = t;
         return JSON.stringify([...m].sort());
       }
-      function schedule() {
+      function schedule(delay = 400) {
         if (!COL || !ready) return;
         dirty = true;
         clearTimeout(ft);
-        ft = setTimeout(flush, 400);
+        ft = setTimeout(flush, delay);
       }
             async function flush() {
         if (flushing || !COL || !ready) return;
@@ -2723,17 +3050,23 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         flushing = false;
       }
       function remoteOf(snap) {
-        const o = { cfg: null, ents: [] };
+        const o = { cfg: null, ents: [], notes: [] };
         snap.docs.forEach((d) => {
           const b = d.data();
           if (!b) return;
           if (d.id === "cfg") o.cfg = b;
           else if (d.id[0] === "e") o.ents.push(b);
+          else if (d.id[0] === "n" && /^\d{4}$/.test(d.id.slice(1))) o.notes.push(b);
         });
         return o;
       }
       function fromRemote(o) {
         const c = o.cfg;
+        // đọc tương thích ngược notes cũ còn nằm trong cfg, sau đó ghi đè bằng các doc nYYYY mới
+        const mergedNotes = { ...(c.notes || {}) };
+        o.notes.forEach((b) => {
+          if (b && b.notes) Object.assign(mergedNotes, b.notes);
+        });
         return {
           e: o.ents
             .map((b) => ({
@@ -2755,7 +3088,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           off: c.off || {},
           al: c.al || {},
           rules: c.rules || [],
-          notes: c.notes || {},
+          notes: mergedNotes,
           pre: c.pre || [],
           hid: c.hid || {},
           an: c.an || {},
@@ -2783,9 +3116,16 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               if (cur) localStorage.setItem(KEY + "_bak", cur);
             }
           } catch (x) {}
+          const hasLegacyNotes = !!(o.cfg.notes && Object.keys(o.cfg.notes).length);
           st = fromRemote(o);
           ready = true;
           synced = desired();
+          if (hasLegacyNotes) {
+            // tự chuyển notes cũ từ cfg sang các document nYYYY riêng ở lần đồng bộ kế tiếp
+            synced.set("cfg", "__legacy__");
+            o.notes.forEach((b) => { if (b && b.y) synced.set("n" + b.y, "__legacy__"); });
+            schedule(600);
+          }
           lsSave();
           setStat("ok");
           render();
