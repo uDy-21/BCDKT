@@ -418,14 +418,21 @@
       .bar-fl.ac { background:var(--ac); }
       .bar-fl.mu { background:var(--mu); opacity:.55; }
       .stat-nav { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
-      .stat-nav-main { display:flex; align-items:center; gap:6px; flex:1 1 240px; max-width:340px; }
-      .stat-nav .sm-t { flex:1; text-align:center; font-weight:700; font-size:15.5px; }
-      .stat-nav .sm-t small { display:block; font-weight:400; font-size:11.5px; color:var(--mu); }
+      .stat-nav-main { display:flex; align-items:center; gap:6px; flex:1 1 230px; max-width:295px; }
+      .stat-nav .sm-t { flex:1; text-align:center; font-weight:700; font-size:15.5px; white-space:nowrap; }
+      .stat-nav .sm-t small { display:block; font-weight:400; font-size:11px; color:var(--mu); }
       .stat-nav .btn { min-height:38px; padding:0 11px; }
       .seg-tabs { display:inline-flex; border:1px solid var(--ln); border-radius:10px; overflow:hidden; background:var(--card); }
       .seg-tabs button { border:0; background:none; color:var(--tx); font:inherit; font-size:13px; font-weight:600; padding:0 12px; min-height:38px; cursor:pointer; }
       .seg-tabs button + button { border-left:1px solid var(--ln); }
       .seg-tabs button.on { background:var(--ac); color:var(--acx); }
+      .stat-range { display:inline-flex; align-items:center; gap:5px; flex:0 1 auto; }
+      .stat-range .dw { flex:0 0 132px; }
+      .stat-range input[type="date"] { height:38px; padding:0 8px; font-size:13px; background:var(--card); border-radius:10px; }
+      .stat-range .dl { left:9px; font-size:13px; font-variant-numeric:tabular-nums; }
+      .stat-range .stat-sep { color:var(--mu); font-size:13px; user-select:none; }
+      .stat-range .stat-go { min-height:38px; width:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; flex:0 0 38px; }
+      @media (max-width:640px) { .stat-range { width:100%; } .stat-range .dw { flex:1 1 0; } }
       .stat-grid { display:grid; grid-template-columns:1fr; gap:0 14px; }
       @media (min-width:820px) { .stat-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } }
       .st-tbl { font-size:13.5px; }
@@ -2895,7 +2902,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         const n = Math.round(+st.pday || 1);
         return n >= 1 && n <= 28 ? n : 1;
       };
-      let statMode = "month";
+      let statMode = "month", statFrom = "", statTo = "";
       function shiftYm(ym, n) {
         let [y, m] = ym.split("-").map(Number);
         m += n;
@@ -2980,20 +2987,45 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         const box = $("stat");
         if (!box) return;
         const pd = cycleDay();
-        const stepUnit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
-        const curP = periodOf(statMode, statYm, pd);
-        const prevP = periodOf(statMode, shiftYm(statYm, -stepUnit), pd);
         const tdy = today();
-        const inProgress = tdy >= curP.from && tdy <= curP.to;
-        const elapsed = inProgress ? daysBetween(curP.from, tdy) : daysBetween(curP.from, curP.to);
-        const prevCmpTo = inProgress
-          ? (() => { const d = shift(prevP.from, elapsed - 1); return d > prevP.to ? prevP.to : d; })()
-          : prevP.to;
+        const isCustom = statMode === "custom" && statFrom && statTo;
+        let curP, prevP, inProgress, elapsed, prevCmpTo, prevDays, cmpLbl, cmpTitle;
+        if (isCustom) {
+          const span = daysBetween(statFrom, statTo);
+          const pTo = shift(statFrom, -1);
+          const pFrom = shift(pTo, -(span - 1));
+          curP = {
+            from: statFrom,
+            to: statTo,
+            label: statFrom === statTo ? `Ngày ${dmy(statFrom)}` : `${span} ngày`,
+            sub: statFrom === statTo ? "" : `${dmy(statFrom)} → ${dmy(statTo)}`,
+          };
+          prevP = {
+            from: pFrom,
+            to: pTo,
+            label: span === 1 ? `ngày ${dmy(pFrom)}` : `${span} ngày trước`,
+          };
+          inProgress = false;
+          elapsed = span;
+          prevCmpTo = pTo;
+          prevDays = span;
+          cmpLbl = span === 1 ? "so với ngày trước" : `so với ${span} ngày trước`;
+          cmpTitle = `So sánh với ${prevP.label}${span > 1 ? ` (${dmy(pFrom)} → ${dmy(pTo)})` : ""}`;
+        } else {
+          const stepUnit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
+          curP = periodOf(statMode, statYm, pd);
+          prevP = periodOf(statMode, shiftYm(statYm, -stepUnit), pd);
+          inProgress = tdy >= curP.from && tdy <= curP.to;
+          elapsed = inProgress ? daysBetween(curP.from, tdy) : daysBetween(curP.from, curP.to);
+          prevCmpTo = inProgress
+            ? (() => { const d = shift(prevP.from, elapsed - 1); return d > prevP.to ? prevP.to : d; })()
+            : prevP.to;
+          prevDays = daysBetween(prevP.from, prevCmpTo);
+          cmpLbl = inProgress ? `cùng ${prevDays} ngày kỳ trước` : "so với kỳ trước";
+          cmpTitle = inProgress ? `So sánh cùng ${prevDays} ngày (${dmy(prevP.from)} → ${dmy(prevCmpTo)})` : `So sánh với ${prevP.label}`;
+        }
         const cur = rangeStats(curP.from, curP.to);
         const prev = rangeStats(prevP.from, prevCmpTo);
-        const prevDays = daysBetween(prevP.from, prevCmpTo);
-        const cmpLbl = inProgress ? `cùng ${prevDays} ngày kỳ trước` : "so với kỳ trước";
-        const cmpTitle = inProgress ? `So sánh cùng ${prevDays} ngày (${dmy(prevP.from)} → ${dmy(prevCmpTo)})` : `So sánh với ${prevP.label}`;
         const avgDay = cur.out / elapsed;
         const cmpMax = Math.max(cur.inc, prev.inc, cur.out, prev.out, 1);
         const cats = Object.entries(cur.byCat).sort((a, b) => b[1].a - a[1].a);
@@ -3015,6 +3047,12 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               <button type="button" data-mode="month" class="${statMode === "month" ? "on" : ""}">Tháng</button>
               <button type="button" data-mode="quarter" class="${statMode === "quarter" ? "on" : ""}">Quý</button>
               <button type="button" data-mode="year" class="${statMode === "year" ? "on" : ""}">Năm</button>
+            </div>
+            <div class="stat-range" aria-label="Chọn khoảng ngày báo cáo">
+              <input type="date" id="stf" value="${curP.from}" aria-label="Từ ngày" title="Từ ngày" />
+              <span class="stat-sep">–</span>
+              <input type="date" id="stt" value="${curP.to}" aria-label="Đến ngày" title="Đến ngày" />
+              <button type="button" class="btn stat-go${isCustom ? " p" : ""}" id="stgo" title="Xem báo cáo khoảng ngày đã chọn" aria-label="Xem báo cáo khoảng ngày đã chọn">→</button>
             </div>
           </div>
           <div class="kpis">
@@ -3070,25 +3108,59 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
               </div>
             </div>
           </div>`;
+        if (typeof dmyBox === "function") {
+          dmyBox($("stf"));
+          dmyBox($("stt"));
+        }
+      }
+      function applyStatRange() {
+        let f = ($("stf") && $("stf").value) || "";
+        let t = ($("stt") && $("stt").value) || "";
+        if (!f && !t) f = t = today();
+        else if (f && !t) t = f;
+        else if (!f && t) f = t;
+        if (f > t) [f, t] = [t, f];
+        statFrom = f;
+        statTo = t;
+        statMode = "custom";
+        renderStat();
       }
       $("stat").onclick = (e) => {
+        if (e.target.closest("#stgo")) {
+          applyStatRange();
+          return;
+        }
         const md = e.target.closest("[data-mode]");
         if (md) {
           statMode = md.dataset.mode;
+          statFrom = statTo = "";
           renderStat();
           return;
         }
         const nav = e.target.closest("[data-sm]");
         if (nav) {
           const step = +nav.dataset.sm;
-          const unit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
-          statYm = step === 0 ? curAnchorYm() : shiftYm(statYm, step * unit);
+          if (statMode === "custom" && statFrom && statTo) {
+            const span = daysBetween(statFrom, statTo);
+            if (step === 0) {
+              statTo = today();
+              statFrom = shift(statTo, -(span - 1));
+            } else {
+              statFrom = shift(statFrom, step * span);
+              statTo = shift(statTo, step * span);
+            }
+          } else {
+            const unit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
+            statYm = step === 0 ? curAnchorYm() : shiftYm(statYm, step * unit);
+          }
           renderStat();
           return;
         }
         const cat = e.target.closest("[data-cat]");
         if (cat) {
-          const p = periodOf(statMode, statYm, cycleDay());
+          const p = statMode === "custom" && statFrom && statTo
+            ? { from: statFrom, to: statTo }
+            : periodOf(statMode, statYm, cycleDay());
           $("s1").value = p.from;
           $("s2").value = p.to;
           $("sq").value = cat.dataset.cat;
@@ -3098,6 +3170,12 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           scrollTo({ top: 0, behavior: "smooth" });
         }
       };
+      $("stat").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.target.id === "stf" || e.target.id === "stt")) {
+          e.preventDefault();
+          applyStatRange();
+        }
+      });
       $("set").addEventListener("change", (e) => {
         if (e.target.id !== "pday") return;
         const n = Math.min(28, Math.max(1, Math.round(+e.target.value || 1)));
