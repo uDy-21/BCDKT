@@ -19,6 +19,8 @@
         --acx: #fff;
         --neg: #c0392b;
         --pos: #1e8449;
+        --warn: #b45309;
+        --warn-bg: rgba(217, 119, 6, 0.12);
         color-scheme: light;
         box-sizing: border-box;
         padding-top: env(safe-area-inset-top, 0px);
@@ -27,6 +29,7 @@
       :root[data-theme="dark"] {
         --bg: #161614; --card: #222220; --tx: #eeede8; --mu: #9a988f;
         --ln: #333330; --ac: #2bb5a0; --acx: #08201c; --neg: #ef6b5b; --pos: #52c07e;
+        --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, 0.14);
         color-scheme: dark;
       }
       @media (prefers-color-scheme: dark) {
@@ -40,6 +43,8 @@
           --acx: #08201c;
           --neg: #ef6b5b;
           --pos: #52c07e;
+          --warn: #fbbf24;
+          --warn-bg: rgba(251, 191, 36, 0.14);
           color-scheme: dark;
         }
       }
@@ -443,6 +448,8 @@
       .st-tbl { font-size:13.5px; }
       .st-tbl th { text-align:left; font-weight:600; color:var(--mu); font-size:12px; padding:0 0 5px; }
       .st-tbl th:not(:first-child), .st-tbl td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; padding-left:8px; }
+      #sy.sy-warn { color:var(--warn); background:var(--warn-bg); border:1px solid var(--warn); border-radius:9px; padding:6px 10px; font-weight:600; font-size:13px; }
+      #sy.sy-err { color:var(--neg); background:rgba(239,83,80,.1); border:1px solid var(--neg); border-radius:9px; padding:6px 10px; font-weight:600; font-size:13px; }
     </style>
   </head>
   <body>
@@ -630,7 +637,14 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         dirty = false,
         flushing = false,
         ft = null,
-        sstat = "local";
+        sstat = "local",
+        isOnline = navigator.onLine !== false,
+        hasPending = false,
+        tabUnsynced = false;
+      try { localStorage.removeItem("chitieu_v1_unsynced"); } catch (x) {}
+      const getUnsynced = () => tabUnsynced;
+      const setUnsynced = (on) => { tabUnsynced = !!on; };
+      const hasUnsyncedNow = () => !!(dirty || flushing || hasPending || tabUnsynced);
       function blank() {
         return {
           e: [],
@@ -685,6 +699,15 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         if (typeof paintSy === "function") paintSy();
       }
       function save(delay) {
+        if (fbUser && FIREBASE_CONFIG) {
+          setUnsynced(true);
+          if (!isOnline) {
+            // đang mất mạng: chỉ giữ trong bộ nhớ tab, có mạng lại sẽ đẩy lên & lưu máy; đóng tab sẽ hủy
+            if (typeof paintSy === "function") paintSy();
+            schedule(delay);
+            return;
+          }
+        }
         lsSave();
         schedule(delay);
       }
@@ -2343,7 +2366,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         ];
         $("set").innerHTML =
           `<div style="margin-bottom:10px"><a class="btn xs" href="https://docs.google.com/document/d/1FpSIfba2DkQYr_d1j0azBUfoj2uH29jbK13xHYNXhcQ/edit?usp=sharing" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;width:auto;padding:6px 14px">Hướng dẫn sử dụng ↗</a></div>
-            ${FIREBASE_CONFIG && fbUser ? `<div class="card"><div class="sec"><span>Sao lưu và đồng bộ</span></div><div class="mu" style="margin-bottom:8px">Tài khoản: ${esc(authUsernameFromUser(fbUser))}<br>${esc(syncText())}</div><button class="btn" id="gout" style="width:100%">Đăng xuất</button></div>` : ""}
+            ${FIREBASE_CONFIG && fbUser ? `<div class="card"><div class="sec"><span>Sao lưu và đồng bộ</span></div><div class="mu" style="margin-bottom:8px">Tài khoản: ${esc(authUsernameFromUser(fbUser))}<br><span id="setSyncTxt">${esc(syncText())}</span></div><button class="btn" id="gout" style="width:100%">Đăng xuất</button></div>` : ""}
             <div class="card"><div class="sec"><span>Tài khoản trong bảng số dư</span></div>` +
           G.map(
             ([g, t]) =>
@@ -3207,32 +3230,77 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         if (t === "stat") renderStat();
       };
       /* ---------- đồng bộ: mỗi người một sổ riêng ---------- */
+      function syncInfo() {
+        if (saveFail) {
+          return {
+            text: "⚠ KHÔNG lưu được vào bộ nhớ trình duyệt (đầy hoặc bị chặn). Hãy xuất sao lưu ngay.",
+            cls: "sy-err",
+          };
+        }
+        const pending = fbUser && FIREBASE_CONFIG && hasUnsyncedNow();
+        if (!isOnline) {
+          if (pending) {
+            return {
+              text: "⚠ Mất mạng - có thay đổi chưa đồng bộ. Vui lòng không đóng tab để đồng bộ khi có mạng.",
+              cls: "sy-warn",
+            };
+          }
+          return {
+            text: fbUser && FIREBASE_CONFIG
+              ? "⚠ Đang mất mạng - thay đổi mới sẽ chỉ lưu khi có mạng lại."
+              : "⚠ Đang mất mạng - dữ liệu đang lưu trên máy này.",
+            cls: "sy-warn",
+          };
+        }
+        if (sstat === "err") {
+          return {
+            text: "⚠ Chưa lưu được lên máy chủ, sẽ thử lại. Dữ liệu vẫn nằm trên máy này.",
+            cls: "sy-err",
+          };
+        }
+        if (sstat === "ro") {
+          return {
+            text: "Cloud từ chối ghi (thiếu quyền). Dữ liệu vẫn nằm trên máy này.",
+            cls: "sy-err",
+          };
+        }
+        if (pending && (sstat === "ok" || sstat === "conn" || sstat === "slow")) {
+          return { text: "☁ Đang đồng bộ thay đổi lên đám mây…", cls: "" };
+        }
+        return {
+          text:
+            {
+              conn: "☁ Đang kết nối để đồng bộ…",
+              ok: "☁ Đã đồng bộ giữa các thiết bị",
+              slow: "☁ Chưa kết nối được máy chủ, đang dùng dữ liệu trên máy này",
+              local: "Dữ liệu lưu trong trình duyệt của máy này",
+              out: "Chưa đăng nhập: dữ liệu chỉ lưu trên máy này",
+            }[sstat] || "",
+          cls: "",
+        };
+      }
       function syncText() {
-        return (
-          {
-            conn: "☁ Đang kết nối để đồng bộ…",
-            ok: "☁ Đã đồng bộ giữa các thiết bị",
-            slow: "☁ Chưa kết nối được máy chủ, đang dùng dữ liệu trên máy này",
-            err: "⚠ Chưa lưu được lên máy chủ, sẽ thử lại. Dữ liệu vẫn nằm trên máy này",
-            local: "Dữ liệu lưu trong trình duyệt của máy này",
-            ro: "Cloud từ chối ghi (thiếu quyền). Dữ liệu vẫn nằm trên máy này",
-            out: "Chưa đăng nhập: dữ liệu chỉ lưu trên máy này",
-          }[sstat] || ""
-        );
+        return syncInfo().text;
       }
       function paintSy() {
+        const info = syncInfo();
         const el = $("sy");
-        if (!el) return;
-        el.style.color = saveFail ? "#ef5350" : "";
-        el.style.fontWeight = saveFail ? "600" : "";
-        el.textContent = saveFail
-          ? "⚠ KHÔNG lưu được vào bộ nhớ trình duyệt (đầy hoặc bị chặn). Hãy xuất sao lưu ngay."
-          : syncText();
+        if (el) {
+          el.className = "mu" + (info.cls ? " " + info.cls : "");
+          el.style.color = "";
+          el.style.fontWeight = "";
+          el.textContent = info.text;
+        }
+        const stEl = $("setSyncTxt");
+        if (stEl) stEl.textContent = info.text;
       }
       function setStat(k) {
         sstat = k;
         paintSy();
-        if ($("set") && !$("set").classList.contains("hide")) renderSet();
+        if ($("set") && !$("set").classList.contains("hide")) {
+          const stEl = $("setSyncTxt");
+          if (stEl) stEl.textContent = syncText();
+        }
       }
       function cfgBody() {
         return {
@@ -3293,12 +3361,15 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       function schedule(delay = 400) {
         if (!COL || !ready) return;
         dirty = true;
+        setUnsynced(true);
+        paintSy();
         clearTimeout(ft);
         ft = setTimeout(flush, delay);
       }
             async function flush() {
         if (flushing || !COL || !ready) return;
         flushing = true;
+        paintSy();
         try {
           while (dirty) {
             dirty = false;
@@ -3335,22 +3406,27 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
             }
           }
         }
+        hasPending = false;
+        setUnsynced(false);
+        flushing = false;
+        lsSave();
         setStat("ok");
       } catch (e) {
           console.error("Lỗi đồng bộ:", e);
+          flushing = false;
           if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) {
             COL = null;
             dirty = false;
             setStat("ro");
           } else {
             dirty = true;
+            setUnsynced(true);
             setStat("err");
             setTimeout(() => {
               if (dirty && COL) flush();
             }, 8000);
           }
         }
-        flushing = false;
       }
       function remoteOf(snap) {
         const o = { cfg: null, ents: [], notes: [] };
@@ -3402,13 +3478,18 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
       }
       function onSnap(snap) {
         if (!COL) return;
+        hasPending = !!snap.metadata.hasPendingWrites;
         if (!ready) {
-          if (snap.metadata.fromCache) return;
+          if (snap.metadata.fromCache) {
+            paintSy();
+            return;
+          }
           const o = remoteOf(snap);
           if (!o.cfg) {
             ready = true;
             synced = new Map();
             dirty = true;
+            setUnsynced(true);
             setStat("conn");
             flush();
             return;
@@ -3428,21 +3509,29 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
             synced.set("cfg", "__legacy__");
             o.notes.forEach((b) => { if (b && b.y) synced.set("n" + b.y, "__legacy__"); });
             schedule(600);
+          } else if (!hasPending && !dirty) {
+            setUnsynced(false);
           }
           lsSave();
           setStat("ok");
           render();
           return;
         }
-        if (snap.metadata.hasPendingWrites || flushing || dirty) return;
+        if (snap.metadata.hasPendingWrites || flushing || dirty) {
+          paintSy();
+          return;
+        }
+        setUnsynced(false);
         const o = remoteOf(snap);
-        if (!o.cfg) return;
+        if (!o.cfg) return paintSy();
         const ns = fromRemote(o);
         if (canon(ns) !== canon(st)) {
           st = ns;
           synced = desired();
           lsSave();
           render();
+        } else {
+          paintSy();
         }
       }
       const FB_V = "10.12.2";
@@ -3462,6 +3551,8 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
         ready = false;
         synced = new Map();
         dirty = false;
+        hasPending = false;
+        setUnsynced(false);
       }
       function attachSync(db, user) {
         // sổ trên máy thuộc người khác thì không đẩy lên tài khoản này
@@ -3472,6 +3563,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           if (prev && prev !== user.uid) {
             st = blank();
             localStorage.removeItem(KEY);
+            setUnsynced(false);
           }
           localStorage.setItem(KU, user.uid);
         } catch (x) {}
@@ -3503,9 +3595,7 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
             await loadScript(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${f}-compat.js`);
           firebase.initializeApp(FIREBASE_CONFIG);
           const db = firebase.firestore();
-          try {
-            await db.enablePersistence({ synchronizeTabs: true });
-          } catch (x) {}
+          // không bật enablePersistence: mọi thay đổi offline chỉ nằm trong bộ nhớ tab (có mạng lại tự đẩy, đóng tab là hủy)
           firebase.auth().onAuthStateChanged((u) => {
             fbUser = u;
             if (u) attachSync(db, u);
@@ -3520,6 +3610,21 @@ const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
           setStat("local");
         }
       }
+      addEventListener("offline", () => {
+        isOnline = false;
+        paintSy();
+      });
+      addEventListener("online", () => {
+        isOnline = true;
+        paintSy();
+        if (COL && ready && !flushing && (dirty || getUnsynced())) schedule(300);
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          isOnline = navigator.onLine !== false;
+          paintSy();
+        }
+      });
       let authMode = "login";
       function openAuth(mode) {
         authMode = mode;
